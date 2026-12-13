@@ -7,6 +7,7 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import { Eye, EyeOff, Check, X, Camera, User as UserIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import { getErrorMessage } from "../lib/errorHandling.js";
+import Preferences from "../components/Preferences";
 
 /* ─── Reusable form input (consistent with Login/Signup) ─── */
 const FormInput = ({ label, type, placeholder, value, onChange, required = true }) => (
@@ -36,14 +37,46 @@ const ValidationItem = ({ label, met }) => (
 const CompleteProfilePage = () => {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
+  const [onboardingStep, setOnboardingStep] = useState(() =>
+    Number(localStorage.getItem("onboardingStep") || 0),
+  );
 
-  // Graceful redirect: If profile is already complete, don't show the form
+  const [learningInterests, setLearningInterests] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("learningInterests") || "[]");
+    } catch {
+      return [];
+    }
+  });
+
+  const [studyGoal, setStudyGoal] = useState(
+    () => localStorage.getItem("studyGoal") || "",
+  );
+
+  // Save onboarding progress whenever it changes
   useEffect(() => {
-    if (user?.isProfileComplete) {
+    localStorage.setItem("onboardingStep", String(onboardingStep));
+    localStorage.setItem("learningInterests", JSON.stringify(learningInterests));
+    localStorage.setItem("studyGoal", studyGoal);
+  }, [onboardingStep, learningInterests, studyGoal]);
+
+  // Handle completed profiles and unfinished onboarding
+  useEffect(() => {
+    if (!user?.isProfileComplete) return;
+
+    const onboardingCompleted =
+      localStorage.getItem("studentOnboardingCompleted") === "true";
+
+    if (onboardingCompleted) {
       navigate("/dashboard", { replace: true });
+      return;
+    }
+
+    // Existing users should continue from learning preferences.
+    if (Number(localStorage.getItem("onboardingStep")) === 0) {
+      setOnboardingStep(1);
     }
   }, [user, navigate]);
-
   const isGoogleUser = user?.isGoogleUser || !!user?.googleId;
 
   // Dynamic visibility logic:
@@ -74,8 +107,8 @@ const CompleteProfilePage = () => {
     if (isGoogleUser || user?.googleId || user?.isGoogleUser) {
       const seed = encodeURIComponent(
         `${firstName || user?.firstName || ""} ${lastName || user?.lastName || ""}`.trim() ||
-          user?.name ||
-          "User",
+        user?.name ||
+        "User",
       );
       return `https://api.dicebear.com/8.x/initials/svg?seed=${seed}`;
     }
@@ -217,13 +250,167 @@ const CompleteProfilePage = () => {
       });
 
       toast.success("Profile completed successfully! 🎉");
-      navigate("/dashboard", { replace: true });
+      setOnboardingStep(1);
     } catch (error) {
       toast.error(getErrorMessage(error, "Something went wrong"));
     } finally {
       setLoading(false);
     }
   };
+
+  if (onboardingStep === 1) {
+    return (
+      <AuthLayout title="Learning Preferences" subtitle="Tell us how you prefer to learn.">
+        <Preferences mode="embedded" onSuccess={() => setOnboardingStep(2)} />
+      </AuthLayout>
+    );
+  }
+
+  if (onboardingStep === 2) {
+    const interests = [
+      "Java",
+      "Python",
+      "AI/ML",
+      "Web Development",
+      "Data Structures & Algorithms",
+    ];
+    return (
+      <AuthLayout title="Choose Your Interests" subtitle="Select the topics you want to learn.">
+        <div className="space-y-4">
+          {interests.map((interest) => (
+            <label
+              key={interest}
+              className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                checked={learningInterests.includes(interest)}
+                onChange={(e) => {
+                  setLearningInterests((previous) =>
+                    e.target.checked
+                      ? [...previous, interest]
+                      : previous.filter((item) => item !== interest),
+                  );
+                }}
+              />
+              <span>{interest}</span>
+            </label>
+          ))}
+
+          <button
+            type="button"
+            disabled={learningInterests.length === 0}
+            onClick={() => setOnboardingStep(3)}
+            className="w-full rounded-lg bg-blue-600 p-3 text-white disabled:opacity-50"
+          >
+            Continue
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (onboardingStep === 3) {
+    const goals = [
+      "Learn programming from basics",
+      "Prepare for coding interviews",
+      "Build real-world projects",
+      "Improve DSA skills",
+      "Prepare for placements",
+    ];
+
+    return (
+      <AuthLayout title="Set Your Study Goal" subtitle="What do you want to achieve?">
+        <div className="space-y-3">
+          {goals.map((goal) => (
+            <label
+              key={goal}
+              className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer"
+            >
+              <input
+                type="radio"
+                name="studyGoal"
+                value={goal}
+                checked={studyGoal === goal}
+                onChange={(e) => setStudyGoal(e.target.value)}
+              />
+              <span>{goal}</span>
+            </label>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setOnboardingStep(2)}
+            className="w-full rounded-lg border p-3"
+          >
+            Back
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOnboardingStep(4)}
+            disabled={!studyGoal}
+            className="w-full rounded-lg bg-blue-600 p-3 text-white disabled:opacity-50"
+          >
+            Continue
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (onboardingStep === 4) {
+    const finishOnboarding = () => {
+      localStorage.setItem("learningInterests", JSON.stringify(learningInterests));
+
+      localStorage.setItem("studyGoal", studyGoal);
+      localStorage.setItem("studentOnboardingCompleted", "true");
+      localStorage.removeItem("onboardingStep");
+      toast.success("Onboarding completed successfully!");
+      navigate("/dashboard", { replace: true });
+    };
+
+    return (
+      <AuthLayout title="Welcome to AI Mentor!" subtitle="Here is a quick guide to get started.">
+        <div className="space-y-4">
+          <div className="rounded-lg border p-4">
+            <h3 className="font-semibold">1. Explore Dashboard</h3>
+            <p className="text-sm text-gray-500">
+              View your learning progress and important updates.
+            </p>
+          </div>
+
+          <div className="rounded-lg border p-4">
+            <h3 className="font-semibold">2. Start Learning</h3>
+            <p className="text-sm text-gray-500">
+              Explore courses and learn topics based on your interests.
+            </p>
+          </div>
+
+          <div className="rounded-lg border p-4">
+            <h3 className="font-semibold">3. Track Your Progress</h3>
+            <p className="text-sm text-gray-500">Monitor your learning activity and study goals.</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setOnboardingStep(3)}
+            className="w-full rounded-lg border p-3"
+          >
+            Back
+          </button>
+
+          <button
+            type="button"
+            onClick={finishOnboarding}
+            className="w-full rounded-lg bg-blue-600 p-3 text-white"
+          >
+            Go to Dashboard
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -246,16 +433,14 @@ const CompleteProfilePage = () => {
                     alt="Avatar preview"
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      // Only use DiceBear fallback for Google users
                       if (isGoogleUser || user?.googleId || user?.isGoogleUser) {
                         const seed = encodeURIComponent(
                           `${firstName || user?.firstName || ""} ${lastName || user?.lastName || ""}`.trim() ||
-                            user?.name ||
-                            "User",
+                          user?.name ||
+                          "User",
                         );
                         e.target.src = `https://api.dicebear.com/8.x/initials/svg?seed=${seed}`;
                       } else {
-                        // For email users, clear the broken preview so the generic icon shows
                         setAvatarPreview(null);
                       }
                     }}
@@ -264,11 +449,13 @@ const CompleteProfilePage = () => {
                   <UserIcon className="w-8 h-8 text-gray-400 dark:text-gray-500" />
                 )}
               </div>
+
               {/* Camera overlay */}
               <div className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-gradient-to-r from-[#2186df] to-[#02ffbb] flex items-center justify-center shadow-md border-2 border-white dark:border-[#0f172a] group-hover:scale-110 transition-transform">
                 <Camera className="w-3.5 h-3.5 text-white" />
               </div>
             </label>
+
             <input
               id="avatar-upload"
               type="file"
@@ -276,9 +463,11 @@ const CompleteProfilePage = () => {
               onChange={handleAvatarChange}
               className="hidden"
             />
+
             <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1.5">
               Click to upload photo
             </p>
+
             {errors.avatar && <p className="text-[10px] text-red-500 mt-0.5">{errors.avatar}</p>}
           </div>
         )}

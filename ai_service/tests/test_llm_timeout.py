@@ -9,6 +9,7 @@ import pytest
 from fastapi import HTTPException
 from groq import APITimeoutError
 import httpx
+import httpx2
 import requests
 
 import api
@@ -343,7 +344,11 @@ def test_slow_gemini_provider_aborts_with_timeout(slow_upstream_server):
     test_client = genai.Client(api_key="test-key")
     start = time.time()
 
-    with pytest.raises((httpx.TimeoutException, requests.exceptions.Timeout)):
+    with pytest.raises((
+         httpx.TimeoutException,
+         httpx2.TimeoutException,
+         requests.exceptions.Timeout,
+            )):
         test_client.models.generate_content(
             model="gemini-2.5-flash",
             contents="hello",
