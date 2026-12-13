@@ -71,9 +71,7 @@ const CompleteProfilePage = () => {
     }
   });
 
-  const [studyGoal, setStudyGoal] = useState(
-    () => localStorage.getItem("studyGoal") || "",
-  );
+  const [studyGoal, setStudyGoal] = useState(() => localStorage.getItem("studyGoal") || "");
 
   // Save onboarding progress whenever it changes
   useEffect(() => {
@@ -86,8 +84,7 @@ const CompleteProfilePage = () => {
   useEffect(() => {
     if (!user?.isProfileComplete) return;
 
-    const onboardingCompleted =
-      localStorage.getItem("studentOnboardingCompleted") === "true";
+    const onboardingCompleted = localStorage.getItem("studentOnboardingCompleted") === "true";
 
     if (onboardingCompleted) {
       navigate("/dashboard", { replace: true });
@@ -129,8 +126,8 @@ const CompleteProfilePage = () => {
     if (isGoogleUser || user?.googleId || user?.isGoogleUser) {
       const seed = encodeURIComponent(
         `${firstName || user?.firstName || ""} ${lastName || user?.lastName || ""}`.trim() ||
-        user?.name ||
-        "User",
+          user?.name ||
+          "User",
       );
       return `https://api.dicebear.com/8.x/initials/svg?seed=${seed}`;
     }
@@ -461,8 +458,8 @@ const CompleteProfilePage = () => {
                       if (isGoogleUser || user?.googleId || user?.isGoogleUser) {
                         const seed = encodeURIComponent(
                           `${firstName || user?.firstName || ""} ${lastName || user?.lastName || ""}`.trim() ||
-                          user?.name ||
-                          "User",
+                            user?.name ||
+                            "User",
                         );
                         e.target.src = `https://api.dicebear.com/8.x/initials/svg?seed=${seed}`;
                       } else {
@@ -491,7 +488,6 @@ const CompleteProfilePage = () => {
               />
             </label>
 
-
             <input
               id="avatar-upload"
               type="file"
@@ -500,7 +496,6 @@ const CompleteProfilePage = () => {
               className="hidden"
             />
 
-          
             <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1.5">
               Click to upload photo
             </p>
@@ -509,7 +504,6 @@ const CompleteProfilePage = () => {
                 {errors.avatar}
               </p>
             )}
-
           </div>
         )}
 
