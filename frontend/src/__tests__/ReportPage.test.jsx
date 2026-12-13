@@ -152,6 +152,9 @@ describe("ReportPage draft recovery", () => {
       expect(localStorage.getItem("report-draft-1")).not.toBeNull();
     });
 
+    fireEvent.change(screen.getByRole("textbox", { name: /email/i }), {
+      target: { value: "first@example.org" },
+    });
     mockUser.current = { id: 2, name: "Sam" };
 
     rerender(
@@ -165,7 +168,26 @@ describe("ReportPage draft recovery", () => {
         screen.getByPlaceholderText("Please describe your certificate issue in detail...").value,
       ).toBe("");
 
+      expect(screen.getByRole("textbox", { name: /email/i }).value).toBe("");
       expect(localStorage.getItem("report-draft-2")).toBeNull();
     });
+  });
+
+  it("keeps entered text when storage is full", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Quota exceeded");
+    });
+    renderPage();
+    const input = screen.getByPlaceholderText(/Please describe/);
+    fireEvent.change(input, { target: { value: "Report text" } });
+    expect(input.value).toBe("Report text");
+  });
+
+  it("prevents draft recovery from overwriting new text", () => {
+    localStorage.setItem(draftKey, JSON.stringify({ description: "saved description" }));
+    renderPage();
+    expect(screen.getByPlaceholderText(/Please describe/).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Recover Draft/ }));
+    expect(screen.getByPlaceholderText(/Please describe/).disabled).toBe(false);
   });
 });
