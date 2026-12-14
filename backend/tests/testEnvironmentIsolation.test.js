@@ -17,6 +17,7 @@ const probe = `
     firebaseApps: getApps().length,
   }));
 `;
+
 test("test mode ignores production database, Cloudinary, and Firebase settings", () => {
   const childEnv = {
     ...process.env,

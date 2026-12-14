@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from "../lib/api";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AuthLayout from "../components/auth/AuthLayout";
@@ -58,44 +58,64 @@ const ValidationItem = ({ label, met }) => (
 
 const CompleteProfilePage = () => {
   const { user, updateUser } = useAuth();
+  return <ProfileSteps key={user?.id ?? "new"} user={user} updateUser={updateUser} />;
+};
+
+function loadProgress(key) {
+  if (!key) return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+const ProfileSteps = ({ user, updateUser }) => {
   const navigate = useNavigate();
-  const [onboardingStep, setOnboardingStep] = useState(() =>
-    Number(localStorage.getItem("onboardingStep") || 0),
+  const key = user?.id == null ? null : `student-onboarding:${user.id}`;
+  const [saved] = useState(() => loadProgress(key));
+  const [onboardingStep, setOnboardingStep] = useState(() => {
+    if (!user?.isProfileComplete) return 0;
+    return [1, 2, 3, 4].includes(saved.step) ? saved.step : 1;
+  });
+  const [learningInterests, setLearningInterests] = useState(() =>
+    Array.isArray(saved.interests)
+      ? saved.interests.filter((item) => typeof item === "string")
+      : [],
+  );
+  const [studyGoal, setStudyGoal] = useState(() =>
+    typeof saved.goal === "string" ? saved.goal : "",
   );
 
-  const [learningInterests, setLearningInterests] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("learningInterests") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const persist = useCallback(
+    (complete) => {
+      if (!key) return;
+      try {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            step: onboardingStep,
+            interests: learningInterests,
+            goal: studyGoal,
+            complete,
+          }),
+        );
+      } catch {
+        // Continue in memory when browser storage is unavailable.
+      }
+    },
+    [key, onboardingStep, learningInterests, studyGoal],
+  );
 
-  const [studyGoal, setStudyGoal] = useState(() => localStorage.getItem("studyGoal") || "");
-
-  // Save onboarding progress whenever it changes
   useEffect(() => {
-    localStorage.setItem("onboardingStep", String(onboardingStep));
-    localStorage.setItem("learningInterests", JSON.stringify(learningInterests));
-    localStorage.setItem("studyGoal", studyGoal);
-  }, [onboardingStep, learningInterests, studyGoal]);
-
-  // Handle completed profiles and unfinished onboarding
-  useEffect(() => {
-    if (!user?.isProfileComplete) return;
-
-    const onboardingCompleted = localStorage.getItem("studentOnboardingCompleted") === "true";
-
-    if (onboardingCompleted) {
+    if (user?.isProfileComplete && saved.complete === true) {
       navigate("/dashboard", { replace: true });
       return;
     }
+    if (onboardingStep > 0) persist(false);
+  }, [persist, onboardingStep, saved.complete, user?.isProfileComplete, navigate]);
 
-    // Existing users should continue from learning preferences.
-    if (Number(localStorage.getItem("onboardingStep")) === 0) {
-      setOnboardingStep(1);
-    }
-  }, [user, navigate]);
   const isGoogleUser = user?.isGoogleUser || !!user?.googleId;
 
   // Dynamic visibility logic:
@@ -380,11 +400,7 @@ const CompleteProfilePage = () => {
 
   if (onboardingStep === 4) {
     const finishOnboarding = () => {
-      localStorage.setItem("learningInterests", JSON.stringify(learningInterests));
-
-      localStorage.setItem("studyGoal", studyGoal);
-      localStorage.setItem("studentOnboardingCompleted", "true");
-      localStorage.removeItem("onboardingStep");
+      persist(true);
       toast.success("Onboarding completed successfully!");
       navigate("/dashboard", { replace: true });
     };
