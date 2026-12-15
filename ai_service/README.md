@@ -9,5 +9,4 @@ npm run dev:ai
 node scripts/python.cjs -m pytest
 ```
 
-
 See the [application guide](../docs/ai_service/README.md) and [test prerequisites](../docs/development/testing.md).
