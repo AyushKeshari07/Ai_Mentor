@@ -1,6 +1,7 @@
 import { apiFetch as fetch } from "../lib/api";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { Helmet } from "react-helmet-async";
 
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -1053,7 +1054,14 @@ export default function Learning() {
 
   // Loading state
   if (!learningData) {
-    return <LoadingSpinner label={t("learning.loading")} />;
+    return (
+      <>
+        <Helmet>
+          <title>Learning | UptoSkills</title>
+        </Helmet>
+        <LoadingSpinner label={t("learning.loading")} />
+      </>
+    );
   }
 
   // The transcript is still loading while the video is generating, or while the saved script is
@@ -1082,7 +1090,15 @@ export default function Learning() {
     totalLessons: allLessons.length,
   });
   return (
-    <div className="lw-page">
+    <>
+      <Helmet>
+        <title>
+          {currentLesson?.title
+            ? `${currentLesson.title} | UptoSkills`
+            : "Learning | UptoSkills"}
+        </title>
+      </Helmet>
+      <div className="lw-page">
       <div className="lw-inner" ref={workspaceRef}>
         <nav className="lw-breadcrumb" aria-label={t("learning.workspace.breadcrumb")}>
           <button type="button" aria-label={t("nav.dashboard")} onClick={() => navigate("/")}>
@@ -1235,6 +1251,7 @@ export default function Learning() {
         lessonTitle={currentLesson?.title}
         transcript={generatedTextContent}
       />
-    </div>
+      </div>
+    </>
   );
 }
