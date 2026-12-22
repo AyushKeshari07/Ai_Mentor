@@ -61,6 +61,7 @@ export default function Learning() {
   const [isNavigating, setIsNavigating] = useState(false);
   const [aiVideoUrl, setAiVideoUrl] = useState(null);
   const [isAIVideoLoading, setIsAIVideoLoading] = useState(false);
+  const [generationStage, setGenerationStage] = useState(null);
   const [isTranscriptFetching, setIsTranscriptFetching] = useState(false);
   const [transcriptError, setTranscriptError] = useState(null);
   const [generatedTextContent, setGeneratedTextContent] = useState("");
@@ -332,6 +333,7 @@ export default function Learning() {
       setIsTranscriptFetching(false);
       setTranscriptError(null);
       setAiGenerationError(null);
+      setGenerationStage(null);
       return;
     }
 
@@ -401,6 +403,7 @@ export default function Learning() {
       setCaptions([]);
       setActiveCaption("");
       setAiGenerationError(null);
+      setGenerationStage(null);
       setGeneratedTextContent("");
       setAiVideoUrl(null);
       setIsPlaying(false);
@@ -454,6 +457,9 @@ export default function Learning() {
         const result = await pollAIVideoStatus({
           jobId: data.jobId,
           signal,
+          onProgress: ({ stage }) => {
+            if (!isStale()) setGenerationStage(stage);
+          },
           fetchStatus: (jobId, { signal: requestSignal }) =>
             fetch(`/api/ai/status/${jobId}`, { headers: authHeaders(), signal: requestSignal }),
         });
@@ -1147,6 +1153,7 @@ export default function Learning() {
                 videoRef={videoRef}
                 handleProgress={handleProgress}
                 isAIVideoLoading={isAIVideoLoading}
+                generationStage={generationStage}
                 isPlaying={isPlaying}
                 volume={volume}
                 isMuted={isMuted}
