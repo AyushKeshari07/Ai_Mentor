@@ -94,16 +94,16 @@ const WatchedVideos = () => {
           <title>Watched Videos | UptoSkills</title>
         </Helmet>
         <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
-        <div className="max-w-md text-center">
-          <p className="mb-4 text-red-600 dark:text-red-400">{error}</p>
-          <button
-            type="button"
-            onClick={fetchWatchedVideos}
-            className="rounded-lg bg-orange-500 px-4 py-2 font-medium text-white hover:bg-orange-600"
-          >
-            Try again
-          </button>
-        </div>
+          <div className="max-w-md text-center">
+            <p className="mb-4 text-red-600 dark:text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={fetchWatchedVideos}
+              className="rounded-lg bg-orange-500 px-4 py-2 font-medium text-white hover:bg-orange-600"
+            >
+              Try again
+            </button>
+          </div>
         </main>
       </>
     );

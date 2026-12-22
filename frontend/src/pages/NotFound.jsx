@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Bot, Home } from "lucide-react";
@@ -180,10 +179,7 @@ const NotFound = () => {
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-white transition-colors duration-300 relative overflow-hidden">
         <Header />
 
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 z-0 pointer-events-none"
-        />
+        <canvas ref={canvasRef} className="absolute inset-0 z-0 pointer-events-none" />
 
         <div className="absolute inset-0 opacity-40 dark:opacity-10 pointer-events-none z-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] dark:bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:40px_40px]" />
 

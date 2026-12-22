@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { explainCode } from "../service/aiService";
@@ -44,18 +43,12 @@ const CodeExplainer = () => {
 
       <div className="min-h-screen p-6 bg-canvas-alt">
         <div className="max-w-5xl mx-auto">
-          <h1 className="text-3xl font-bold mb-2 text-main">
-            AI Code Explainer
-          </h1>
+          <h1 className="text-3xl font-bold mb-2 text-main">AI Code Explainer</h1>
 
-          <p className="text-muted mb-6">
-            Understand, debug, and improve your code with AI.
-          </p>
+          <p className="text-muted mb-6">Understand, debug, and improve your code with AI.</p>
 
           <div className="bg-card border border-border rounded-2xl p-6">
-            <label className="block font-semibold mb-2 text-main">
-              Programming Language
-            </label>
+            <label className="block font-semibold mb-2 text-main">Programming Language</label>
 
             <select
               value={language}
@@ -69,9 +62,7 @@ const CodeExplainer = () => {
               <option value="c">C</option>
             </select>
 
-            <label className="block font-semibold mb-2 text-main">
-              Select Mode
-            </label>
+            <label className="block font-semibold mb-2 text-main">Select Mode</label>
 
             <div className="flex flex-wrap gap-3 mb-5">
               {["explain", "debug", "optimize"].map((item) => (
@@ -89,9 +80,7 @@ const CodeExplainer = () => {
               ))}
             </div>
 
-            <label className="block font-semibold mb-2 text-main">
-              Your Code
-            </label>
+            <label className="block font-semibold mb-2 text-main">Your Code</label>
 
             <textarea
               value={code}
@@ -133,9 +122,7 @@ const CodeExplainer = () => {
                             {typeof item === "object" && item !== null ? (
                               <div>
                                 {item.line != null && (
-                                  <p className="font-semibold">
-                                    Line: {item.line}
-                                  </p>
+                                  <p className="font-semibold">Line: {item.line}</p>
                                 )}
                                 {item.code && (
                                   <pre className="overflow-x-auto rounded bg-slate-900 text-white p-2 my-1">
@@ -166,15 +153,12 @@ const CodeExplainer = () => {
                             {typeof item === "object" && item !== null ? (
                               <div>
                                 {item.line != null && (
-                                  <p className="font-semibold">
-                                    Line: {item.line}
-                                  </p>
+                                  <p className="font-semibold">Line: {item.line}</p>
                                 )}
                                 {item.problem && <p>{item.problem}</p>}
                                 {item.suggestion && (
                                   <p>
-                                    <strong>Suggestion:</strong>{" "}
-                                    {item.suggestion}
+                                    <strong>Suggestion:</strong> {item.suggestion}
                                   </p>
                                 )}
                               </div>
@@ -207,8 +191,7 @@ const CodeExplainer = () => {
 
                 {result.space_complexity && (
                   <p>
-                    <strong>Space Complexity:</strong>{" "}
-                    {result.space_complexity}
+                    <strong>Space Complexity:</strong> {result.space_complexity}
                   </p>
                 )}
               </div>

@@ -12,8 +12,7 @@ const Success = () => {
 
   // Get from URL
   const courseId = searchParams.get("courseId");
-  const courseTitle =
-    searchParams.get("title") || `Course ${searchParams.get("courseId")}`;
+  const courseTitle = searchParams.get("title") || `Course ${searchParams.get("courseId")}`;
 
   useEffect(() => {
     const savePurchase = async () => {
@@ -40,10 +39,7 @@ const Success = () => {
         if (!res.ok) {
           console.error(
             "Purchase failed:",
-            getErrorMessage(
-              { response: { data, status: res.status } },
-              "Purchase failed.",
-            ),
+            getErrorMessage({ response: { data, status: res.status } }, "Purchase failed."),
           );
         } else {
           // Notify Header to refetch notifications
@@ -75,12 +71,8 @@ const Success = () => {
       </Helmet>
 
       <div className="min-h-screen flex items-center justify-center flex-col gap-4">
-        <h1 className="text-xl font-bold text-green-600">
-          Payment Successful 🎉
-        </h1>
-        <p className="text-gray-500">
-          Enrolling you into the course...
-        </p>
+        <h1 className="text-xl font-bold text-green-600">Payment Successful 🎉</h1>
+        <p className="text-gray-500">Enrolling you into the course...</p>
       </div>
     </>
   );
