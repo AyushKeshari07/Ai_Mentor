@@ -15,14 +15,12 @@ const ForgotPassword = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [emailError, setEmailError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setMessage("");
     setError("");
-    setEmailError("");
 
     try {
       const validationResult = forgotPasswordSchema.parse({ email });
@@ -35,7 +33,7 @@ const ForgotPassword = () => {
       );
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setEmailError(err.issues[0].message);
+        setError(err.issues[0].message);
       } else {
         setError(getErrorMessage(err, "Unable to send reset link."));
       }
@@ -64,12 +62,9 @@ const ForgotPassword = () => {
             </Link>
           </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <label
-                htmlFor="forgot-email"
-                className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5"
-              >
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                 Email Address
               </label>
               <div className="relative">
@@ -78,30 +73,18 @@ const ForgotPassword = () => {
                 </div>
                 <input
                   type="email"
-                  id="forgot-email"
-                  autoComplete="email"
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={emailError ? "forgot-email-error" : undefined}
                   className="w-full pl-10 pr-3 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#00BEA5] focus:border-transparent transition-all dark:bg-[#0f172a] dark:border-gray-700 dark:text-white dark:placeholder-gray-500"
                   placeholder="Enter your email"
                   value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setEmailError("");
-                    setError("");
-                  }}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
             </div>
 
-            {(emailError || error) && (
-              <div
-                id="forgot-email-error"
-                role="alert"
-                className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg text-xs"
-              >
-                {emailError || error}
+            {error && (
+              <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg text-xs">
+                {error}
               </div>
             )}
 

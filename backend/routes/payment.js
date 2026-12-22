@@ -56,7 +56,7 @@ router.post(
         const isNotExpired =
           !existing.cacheExpiresAt || new Date(existing.cacheExpiresAt) > new Date();
         if (hasCachedPayload && isNotExpired && existing.status !== "failed") {
-          log.info({ idempotencyKey }, "Returning cached checkout response");
+          log.info({ idempotencyKey }, "Returning cached response for key: {idempotencyKey}");
           return res.status(200).json(existing.cachedResponse);
         }
       }
@@ -125,6 +125,7 @@ router.post(
         });
       } catch (stripeErr) {
         await payment.update({ status: "failed" });
+        log.error({ err: stripeErr }, "Stripe checkout session creation failed");
         throw stripeErr;
       }
 
@@ -138,7 +139,7 @@ router.post(
 
       return res.status(200).json(cachedResponse);
     } catch (error) {
-      log.error({ err: error }, "Stripe checkout failed");
+      log.error({ err: error }, " Stripe Error:");
       return res.status(500).json({
         success: false,
         error: { code: "INTERNAL_SERVER_ERROR", message: "Internal Server Error", details: [] },
@@ -191,7 +192,7 @@ router.get(
         createdAt: payment.createdAt,
       });
     } catch (error) {
-      log.error({ err: error }, "Payment status failed");
+      log.error({ err: error }, " Payment Status Error:");
       return res.status(500).json({
         success: false,
         error: { code: "INTERNAL_SERVER_ERROR", message: "Internal Server Error", details: [] },

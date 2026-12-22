@@ -2,15 +2,10 @@ import fs from "fs";
 import { Sequelize } from "sequelize";
 import dotenv from "dotenv";
 
-const isTestEnvironment = process.env.NODE_ENV === "test";
-const useSqliteTestDb = isTestEnvironment && process.env.TEST_DB_DIALECT === "sqlite";
-
-if (!useSqliteTestDb) {
-  dotenv.config();
-}
+dotenv.config();
 
 const isProduction = process.env.NODE_ENV === "production";
-const connectionString = useSqliteTestDb ? null : process.env.NEON_DATABASE_URL;
+const connectionString = process.env.NEON_DATABASE_URL;
 
 const allowInsecureDbSsl = !isProduction && process.env.ALLOW_INSECURE_DB_SSL === "true";
 
@@ -73,18 +68,7 @@ const prepareConnectionString = (urlString) => {
 
 let sequelize;
 
-if (useSqliteTestDb) {
-  sequelize = new Sequelize({
-    dialect: "sqlite",
-    storage: process.env.TEST_DB_STORAGE || ":memory:",
-    pool: {
-      max: 1,
-      min: 0,
-      idle: 10000,
-    },
-    logging: false,
-  });
-} else if (connectionString) {
+if (connectionString) {
   const { connectionString: secureConnectionString, ssl } =
     prepareConnectionString(connectionString);
 

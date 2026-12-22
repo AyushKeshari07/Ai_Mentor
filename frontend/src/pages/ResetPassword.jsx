@@ -11,7 +11,7 @@ import { passwordSchema } from "../lib/passwordRules.js";
 const resetPasswordSchema = z
   .object({
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Confirm your new password"),
+    confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -25,10 +25,6 @@ const ResetPassword = () => {
   const newPasswordId = useId();
   const confirmPasswordId = useId();
   const confirmErrorId = useId();
-  const hintId = useId();
-  const passwordErrorId = useId();
-  const [passwordError, setPasswordError] = useState("");
-  const [submitted, setSubmitted] = useState(false);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -39,18 +35,10 @@ const ResetPassword = () => {
 
   const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
-  const confirmError = passwordsMismatch
-    ? "Passwords do not match"
-    : submitted && !confirmPassword
-      ? "Confirm your new password"
-      : "";
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError("");
-    setPasswordError("");
-    setSubmitted(true);
 
     try {
       const validationResult = resetPasswordSchema.parse({ password, confirmPassword });
@@ -64,7 +52,7 @@ const ResetPassword = () => {
       }, 3000);
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setPasswordError(err.issues.find((issue) => issue.path[0] === "password")?.message || "");
+        setError(err.issues[0].message);
       } else {
         setError(getErrorMessage(err, "Unable to reset password."));
       }
@@ -83,7 +71,7 @@ const ResetPassword = () => {
             </div>
           </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-4">
               <div>
                 <label
@@ -95,38 +83,24 @@ const ResetPassword = () => {
                 <div className="relative">
                   <input
                     id={newPasswordId}
-                    autoComplete="new-password"
-                    aria-invalid={Boolean(passwordError)}
-                    aria-describedby={passwordError ? [hintId, passwordErrorId].join(" ") : hintId}
                     type={showPassword ? "text" : "password"}
                     className="w-full px-3 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#00BEA5] focus:border-transparent transition-all dark:bg-[#0f172a] dark:border-gray-700 dark:text-white dark:placeholder-gray-500"
                     placeholder="••••••••••"
                     value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setPasswordError("");
-                    }}
+                    onChange={(e) => setPassword(e.target.value)}
                     minLength={8}
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-pressed={showPassword}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-                {passwordError && (
-                  <p id={passwordErrorId} role="alert" className="mt-1 text-xs text-red-500">
-                    {passwordError}
-                  </p>
-                )}
-                <div id={hintId}>
-                  <PasswordChecklist password={password} />
-                </div>
+                <PasswordChecklist password={password} />
               </div>
 
               <div>
@@ -138,7 +112,6 @@ const ResetPassword = () => {
                 </label>
                 <input
                   id={confirmPasswordId}
-                  autoComplete="new-password"
                   type={showPassword ? "text" : "password"}
                   className={`w-full px-3 py-2.5 rounded-lg bg-gray-50 border text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition-all dark:bg-[#0f172a] dark:text-white dark:placeholder-gray-500 ${
                     passwordsMismatch
@@ -148,17 +121,17 @@ const ResetPassword = () => {
                   placeholder="••••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  aria-invalid={Boolean(confirmError)}
-                  aria-describedby={confirmError ? confirmErrorId : undefined}
+                  aria-invalid={passwordsMismatch}
+                  aria-describedby={passwordsMismatch ? confirmErrorId : undefined}
                   required
                 />
-                {confirmError && (
+                {passwordsMismatch && (
                   <p
                     id={confirmErrorId}
                     role="alert"
                     className="mt-1.5 text-xs text-red-600 dark:text-red-400"
                   >
-                    {confirmError}
+                    Passwords do not match
                   </p>
                 )}
               </div>

@@ -1,15 +1,9 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 
-from backend.config import (
-    GEMINI_EXPLAIN_MODEL,
-    GEMINI_MODEL,
-    GROQ_EXPLAIN_MODEL,
-    GROQ_MODEL,
-)
+from backend.config import GEMINI_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -84,16 +78,6 @@ SAFE_MESSAGES = {
     "Groq fallback lesson script generated",
 }
 
-
-def configure_logging() -> None:
-    """Configure application logging when explicitly called by the entry point."""
-    log_level = os.getenv("AI_SERVICE_LOG_LEVEL", "INFO").upper()
-    logging.basicConfig(
-        level=logging.getLevelNamesMapping().get(log_level, logging.INFO),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-
-
 def log_event(level: str, message: str, **details) -> None:
     """Log approved operational metadata only."""
     if not isinstance(message, str) or not message.isascii():
@@ -138,9 +122,7 @@ def log_event(level: str, message: str, **details) -> None:
         elif key == "model":
             if isinstance(value, str) and value in {
                 GEMINI_MODEL,
-                GEMINI_EXPLAIN_MODEL,
-                GROQ_MODEL,
-                GROQ_EXPLAIN_MODEL,
+                "llama-3.3-70b-versatile",
             }:
                 safe_details[key] = value
         elif key == "code":

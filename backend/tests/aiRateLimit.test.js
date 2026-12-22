@@ -1,4 +1,3 @@
-import { captureLogs } from "./helpers/captureLogs.js";
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -8,7 +7,6 @@ import jwt from "jsonwebtoken";
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "test-jwt-secret-for-rate-limits";
 process.env.AI_SERVICE_URL = "http://ai-service.test";
-process.env.AI_SERVICE_KEY = "test-ai-service-key";
 // Test default environment limits (500ms window, 2 requests max)
 process.env.AI_RATE_LIMIT_WINDOW_MS = "500";
 process.env.AI_RATE_LIMIT_MAX_REQUESTS = "2";
@@ -46,18 +44,13 @@ const originals = {
   createLesson: Lesson.create,
   findByPkLesson: Lesson.findByPk,
   findOnePreferences: Preferences.findOne,
+  consoleWarn: console.warn,
   fetch: globalThis.fetch,
-};
-
-const originalOAuthEnv = {
-  OAUTH_TOKEN_URL: process.env.OAUTH_TOKEN_URL,
-  OAUTH_CLIENT_ID: process.env.OAUTH_CLIENT_ID,
-  OAUTH_CLIENT_SECRET: process.env.OAUTH_CLIENT_SECRET,
-  AI_SERVICE_URL: process.env.AI_SERVICE_URL,
 };
 
 let server;
 let baseUrl;
+const loggedWarnings = [];
 
 before(async () => {
   AIVideo.findOne = async () => null; // cache miss so it proceeds to generation
@@ -82,21 +75,14 @@ before(async () => {
     },
   });
 
-  // Mock external AI service provider fetch for syllabus generation
-  process.env.OAUTH_TOKEN_URL = "https://oauth.test/token";
-  process.env.OAUTH_CLIENT_ID = "test-client";
-  process.env.OAUTH_CLIENT_SECRET = "test-secret";
-  process.env.AI_SERVICE_URL = "https://ai-service.test";
+  console.warn = (...args) => {
+    loggedWarnings.push(args.join(" "));
+  };
 
+  // Mock external AI service provider fetch for syllabus generation
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = typeof input === "string" ? input : input?.url || "";
-    if (url === process.env.OAUTH_TOKEN_URL) {
-      return new Response(JSON.stringify({ access_token: "test-access-token", expires_in: 3600 }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
     if (
       url.includes("/generate-syllabus") &&
       !url.includes("127.0.0.1") &&
@@ -137,11 +123,8 @@ after(async () => {
   Lesson.create = originals.createLesson;
   Lesson.findByPk = originals.findByPkLesson;
   Preferences.findOne = originals.findOnePreferences;
+  console.warn = originals.consoleWarn;
   globalThis.fetch = originals.fetch;
-  for (const [key, value] of Object.entries(originalOAuthEnv)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
   await closeVideoQueue();
   await new Promise((resolve) => server.close(resolve));
 });
@@ -149,6 +132,7 @@ after(async () => {
 beforeEach(() => {
   queueCalls.length = 0;
   syllabusProviderCalls.length = 0;
+  loggedWarnings.length = 0;
 });
 
 const postGenerate = (userId, body = {}) => {
@@ -207,8 +191,7 @@ test("user within limit successfully triggers generation and enqueues job", asyn
   assert.equal(queueCalls[0].data.celebrity, "salman");
 });
 
-test("enforces per-user limit with 429 response, Retry-After header, blocks queue execution, and does not log raw user IDs or IPs", async (t) => {
-  const records = captureLogs(t.mock);
+test("enforces per-user limit with 429 response, Retry-After header, blocks queue execution, and does not log raw user IDs or IPs", async () => {
   // User 1 makes requests up to the max limit (2 allowed per 500ms)
   await new Promise((resolve) => setTimeout(resolve, 600));
 
@@ -241,9 +224,6 @@ test("enforces per-user limit with 429 response, Retry-After header, blocks queu
   // Rejected request must NOT enqueue another job or call AI service
   assert.equal(queueCalls.length, 2, "Queue should not receive jobs for rejected 429 requests");
 
-  const loggedWarnings = records
-    .filter((row) => row.level === 40)
-    .map((row) => JSON.stringify(row));
   // Verify sensitive payload is not leaked in response or logs
   assert.ok(!JSON.stringify(data3).includes("super-secret-user-prompt"));
   assert.ok(!loggedWarnings.some((w) => w.includes("super-secret-user-prompt")));
@@ -353,7 +333,6 @@ test("real database-backed concurrency test: creates only one DB record and one 
         type: DataTypes.INTEGER,
         allowNull: false,
       },
-      voiceKey: { type: DataTypes.STRING, defaultValue: "", allowNull: false },
       celebrity: {
         type: DataTypes.STRING,
         allowNull: false,
@@ -383,7 +362,7 @@ test("real database-backed concurrency test: creates only one DB record and one 
       indexes: [
         {
           unique: true,
-          fields: ["courseId", "lessonId", "celebrity", "voiceKey"],
+          fields: ["courseId", "lessonId", "celebrity"],
         },
       ],
     },

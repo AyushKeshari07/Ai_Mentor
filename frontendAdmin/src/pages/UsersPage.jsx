@@ -1,21 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { MoreVertical, Trash2, ShieldAlert, UserX, UserCheck } from "lucide-react";
 import { callApi } from "../utils/api";
 import { useToast } from "../context/ToastContext";
-import SavedViewsBar from "../components/SavedViewsBar";
-import {
-  areFiltersEqual,
-  createSavedView,
-  DEFAULT_USER_FILTERS,
-  getCurrentAdminScope,
-  loadSavedViews,
-  persistSavedViews,
-  removeSavedView,
-  renameSavedView,
-  sanitizeUserFilters,
-  sortAccountsList,
-  USER_SORT_OPTIONS,
-} from "../utils/userSavedViews";
 
 function ActionMenu({ account, onAction, isSuperAdmin }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -56,15 +42,18 @@ function ActionMenu({ account, onAction, isSuperAdmin }) {
     let left = rect.right - menuWidth;
     let top = rect.bottom + 10;
 
+    // Prevent left overflow
     if (left < 10) {
       left = 10;
     }
 
+    // Open upward if there is not enough space below
     if (window.innerHeight - rect.bottom < menuHeight) {
       top = rect.top - menuHeight - 10;
     }
 
     setPosition({ top, left });
+
     setIsOpen((prev) => !prev);
   };
 
@@ -82,7 +71,7 @@ function ActionMenu({ account, onAction, isSuperAdmin }) {
     <>
       <button
         type="button"
-        className="p-2 rounded-control hover:bg-canvas-alt transition-all text-muted hover:text-main"
+        className="p-2 rounded-xl hover:bg-canvas-alt transition-all text-muted hover:text-main"
         ref={buttonRef}
         onClick={toggleMenu}
         aria-label={`Actions for ${account.name}`}
@@ -99,12 +88,26 @@ function ActionMenu({ account, onAction, isSuperAdmin }) {
             left: position.left,
             width: "220px",
           }}
-          className="z-[9999] rounded-card bg-card border border-border shadow-lg overflow-hidden py-2 animate-in fade-in zoom-in-95 duration-200"
+          className="
+            z-[9999]
+            rounded-2xl
+            bg-card
+            border
+            border-border
+            shadow-2xl
+            overflow-hidden
+            py-2
+            animate-in
+            fade-in
+            zoom-in-95
+            duration-200
+          "
         >
           <div className="text-center px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted border-b border-border/50">
             Actions
           </div>
 
+          {/* Existing status action */}
           {status === "active" ? (
             <button
               type="button"
@@ -131,6 +134,7 @@ function ActionMenu({ account, onAction, isSuperAdmin }) {
             </button>
           )}
 
+          {/* Block / Unblock user */}
           {account.type === "user" && (
             <button
               type="button"
@@ -154,6 +158,7 @@ function ActionMenu({ account, onAction, isSuperAdmin }) {
             </button>
           )}
 
+          {/* Delete */}
           <button
             type="button"
             onClick={() => {
@@ -178,12 +183,11 @@ function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const statusRequestsRef = useRef(new Set());
   const [isAddAdminOpen, setIsAddAdminOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
-  const [activeFilter, setActiveFilter] = useState(DEFAULT_USER_FILTERS.activeFilter);
+  const [activeFilter, setActiveFilter] = useState(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -198,50 +202,21 @@ function UsersPage() {
     account: null,
   });
 
-  const [search, setSearch] = useState(DEFAULT_USER_FILTERS.search);
-  const [debouncedSearch, setDebouncedSearch] = useState(DEFAULT_USER_FILTERS.search);
-  const [statusFilter, setStatusFilter] = useState(DEFAULT_USER_FILTERS.statusFilter);
-  const [sortBy, setSortBy] = useState(DEFAULT_USER_FILTERS.sortBy);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
-  const currentAdmin = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("user") || "{}");
-    } catch {
-      return {};
-    }
-  }, []);
-  const adminScope = useMemo(() => getCurrentAdminScope(), []);
-  const [savedViews, setSavedViews] = useState(() => loadSavedViews(adminScope));
+  const currentAdmin = JSON.parse(localStorage.getItem("user") || "{}");
   const isSuperAdmin = currentAdmin?.role === "superadmin";
-
-  const currentFilters = useMemo(
-    () => ({
-      activeFilter,
-      statusFilter,
-      search,
-      sortBy,
-    }),
-    [activeFilter, statusFilter, search, sortBy],
-  );
-
-  const activeViewId = useMemo(() => {
-    const matched = savedViews.find((view) => areFiltersEqual(view.filters, currentFilters));
-    return matched ? matched.id : null;
-  }, [savedViews, currentFilters]);
 
   const fetchAccounts = useCallback(async () => {
     try {
       setLoading(true);
 
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: "10",
-        search: debouncedSearch,
-        status: statusFilter,
-      });
-
       const [usersResult, adminsResult] = await Promise.allSettled([
-        callApi(`/admin/users?${params.toString()}`),
+        callApi(
+          `/admin/users?page=${page}&limit=10&search=${debouncedSearch}&status=${statusFilter}`,
+        ),
         callApi("/admin/admins"),
       ]);
 
@@ -292,7 +267,11 @@ function UsersPage() {
         createdAt: admin.createdAt,
       }));
 
-      setAccounts([...normalizedAdmins, ...normalizedUsers]);
+      const merged = [...normalizedAdmins, ...normalizedUsers].sort((a, b) => {
+        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      });
+
+      setAccounts(merged);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -301,11 +280,8 @@ function UsersPage() {
     }
   }, [page, debouncedSearch, statusFilter]);
 
+  // Debounce search
   useEffect(() => {
-    if (search === debouncedSearch) {
-      return;
-    }
-
     if (search === "") {
       setDebouncedSearch("");
       setPage(1);
@@ -321,7 +297,7 @@ function UsersPage() {
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [search, debouncedSearch]);
+  }, [search]);
 
   useEffect(() => {
     fetchAccounts();
@@ -331,73 +307,10 @@ function UsersPage() {
     setPage(1);
   }, [statusFilter]);
 
-  const handleApplyView = useCallback(
-    (view) => {
-      const { filters, hadInvalidFields } = sanitizeUserFilters(view?.filters);
-      setActiveFilter(filters.activeFilter);
-      setStatusFilter(filters.statusFilter);
-      setSearch(filters.search);
-      setDebouncedSearch(filters.search);
-      setSortBy(filters.sortBy);
-      setPage(1);
-
-      if (hadInvalidFields) {
-        showToast(
-          "Some stale or unsupported filters in this view were reset to defaults.",
-          "warning",
-        );
-      }
-    },
-    [showToast],
-  );
-
-  const handleCreateView = useCallback(
-    (name) => {
-      const result = createSavedView(savedViews, {
-        name,
-        filters: currentFilters,
-      });
-      if (result.error) {
-        return { error: result.error };
-      }
-      setSavedViews(result.views);
-      persistSavedViews(adminScope, result.views);
-      showToast(`Saved view "${result.view.name}"`, "success");
-      return { error: null };
-    },
-    [adminScope, currentFilters, savedViews, showToast],
-  );
-
-  const handleRenameView = useCallback(
-    (viewId, newName) => {
-      const result = renameSavedView(savedViews, viewId, newName);
-      if (result.error) {
-        return { error: result.error };
-      }
-      setSavedViews(result.views);
-      persistSavedViews(adminScope, result.views);
-      showToast(`Renamed view to "${result.view.name}"`, "success");
-      return { error: null };
-    },
-    [adminScope, savedViews, showToast],
-  );
-
-  const handleDeleteView = useCallback(
-    (viewId) => {
-      const target = savedViews.find((view) => view.id === viewId);
-      const nextViews = removeSavedView(savedViews, viewId);
-      setSavedViews(nextViews);
-      persistSavedViews(adminScope, nextViews);
-      if (target) {
-        showToast(`Deleted view "${target.name}"`, "info");
-      }
-    },
-    [adminScope, savedViews, showToast],
-  );
-
   const handleAction = async (account, action) => {
     if (!isSuperAdmin) return;
 
+    /* ---------------- DELETE ---------------- */
     if (action === "delete") {
       setDeleteModal({
         open: true,
@@ -406,6 +319,7 @@ function UsersPage() {
       return;
     }
 
+    /* ---------------- BLOCK / UNBLOCK ---------------- */
     if (action === "block" || action === "unblock") {
       if (account.type !== "user") {
         return;
@@ -434,13 +348,8 @@ function UsersPage() {
       return;
     }
 
+    /* ---------------- STATUS ---------------- */
     if (action === "active" || action === "on-hold") {
-      const previousStatus = account.status;
-      const requestKey = `${account.type}-${account.rawId}`;
-
-      if (statusRequestsRef.current.has(requestKey)) return;
-      statusRequestsRef.current.add(requestKey);
-
       try {
         if (account.type === "admin") {
           if (currentAdmin?.id && account.rawId === currentAdmin.id) {
@@ -461,38 +370,16 @@ function UsersPage() {
 
         await callApi(endpoint, {
           method: "PATCH",
-          body: JSON.stringify({ status: action }),
+          body: JSON.stringify({
+            status: action,
+          }),
         });
 
-        showToast(`Account status updated to ${action}`, "success", {
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              if (statusRequestsRef.current.has(requestKey)) return;
-              statusRequestsRef.current.add(requestKey);
-
-              try {
-                await callApi(endpoint, {
-                  method: "PATCH",
-                  body: JSON.stringify({ status: previousStatus }),
-                });
-
-                await fetchAccounts();
-                showToast("Status change undone successfully", "success");
-              } catch (err) {
-                showToast("Failed to undo status change: " + err.message, "error");
-              } finally {
-                statusRequestsRef.current.delete(requestKey);
-              }
-            },
-          },
-        });
+        showToast(`Account status updated to ${action}`, "success");
 
         await fetchAccounts();
       } catch (err) {
         showToast("Failed to update status: " + err.message, "error");
-      } finally {
-        statusRequestsRef.current.delete(requestKey);
       }
     }
   };
@@ -503,11 +390,13 @@ function UsersPage() {
     if (!account) return;
 
     try {
+      // Prevent self delete
       if (currentAdmin?.id && account.rawId === currentAdmin.id) {
         showToast("You cannot delete yourself.", "warning");
         return;
       }
 
+      // Prevent deleting superadmin
       if (account.role === "superadmin") {
         showToast("Super Admin cannot be deleted.", "warning");
         return;
@@ -580,20 +469,50 @@ function UsersPage() {
 
   const getPasswordStrength = (password) => {
     if (!password) {
-      return { score: 0, label: "", color: "" };
+      return {
+        score: 0,
+        label: "",
+        color: "",
+      };
     }
 
     let score = 0;
+
     if (password.length >= 8) score++;
     if (/[A-Z]/.test(password)) score++;
     if (/[0-9]/.test(password)) score++;
     if (/[^A-Za-z0-9]/.test(password)) score++;
     if (password.length >= 12) score++;
 
-    if (score <= 1) return { score, label: "Weak", color: "bg-red-500" };
-    if (score === 2) return { score, label: "Fair", color: "bg-orange-500" };
-    if (score === 3) return { score, label: "Good", color: "bg-yellow-500" };
-    return { score, label: "Strong", color: "bg-teal-500" };
+    if (score <= 1) {
+      return {
+        score,
+        label: "Weak",
+        color: "bg-red-500",
+      };
+    }
+
+    if (score === 2) {
+      return {
+        score,
+        label: "Fair",
+        color: "bg-orange-500",
+      };
+    }
+
+    if (score === 3) {
+      return {
+        score,
+        label: "Good",
+        color: "bg-yellow-500",
+      };
+    }
+
+    return {
+      score,
+      label: "Strong",
+      color: "bg-teal-500",
+    };
   };
 
   const onCreateAdmin = async (event) => {
@@ -606,6 +525,7 @@ function UsersPage() {
     }
 
     const validationError = validateAdminForm();
+
     if (validationError) {
       setSubmitError(validationError);
       return;
@@ -623,8 +543,14 @@ function UsersPage() {
         }),
       });
 
-      setFormData({ name: "", email: "", password: "" });
+      setFormData({
+        name: "",
+        email: "",
+        password: "",
+      });
+
       setIsAddAdminOpen(false);
+
       await fetchAccounts();
     } catch (err) {
       setSubmitError(err.message || "Unable to create admin");
@@ -633,30 +559,32 @@ function UsersPage() {
     }
   };
 
-  const visibleAccounts = useMemo(() => {
-    const filtered = accounts.filter((item) => {
-      if (activeFilter && item.type !== activeFilter) {
+  const visibleAccounts = accounts.filter((item) => {
+    // Type filter
+    if (activeFilter && item.type !== activeFilter) {
+      return false;
+    }
+
+    // Status filter
+    if (statusFilter === "on-hold" && item.type === "admin") {
+      return false;
+    }
+
+    // Search filter for admins on frontend
+    if (search && item.type === "admin") {
+      const q = search.toLowerCase();
+
+      const nameMatch = item.name?.toLowerCase().includes(q);
+
+      const emailMatch = item.email?.toLowerCase().includes(q);
+
+      if (!nameMatch && !emailMatch) {
         return false;
       }
+    }
 
-      if (statusFilter === "on-hold" && item.type === "admin") {
-        return false;
-      }
-
-      if (search && item.type === "admin") {
-        const q = search.toLowerCase();
-        const nameMatch = item.name?.toLowerCase().includes(q);
-        const emailMatch = item.email?.toLowerCase().includes(q);
-        if (!nameMatch && !emailMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    return sortAccountsList(filtered, sortBy);
-  }, [accounts, activeFilter, search, sortBy, statusFilter]);
+    return true;
+  });
 
   if (error && accounts.length === 0) {
     return <div className="p-10 text-center text-red-500">Error: {error}</div>;
@@ -664,16 +592,17 @@ function UsersPage() {
 
   return (
     <>
-      <div className="border-b border-border p-6 md:p-8 flex flex-wrap items-center justify-between gap-3 bg-card">
+      {/* Page Header */}
+      <div className="border-b border-border p-6 md:p-8 flex flex-wrap items-center justify-between gap-3 bg-linear-to-r from-canvas-alt/30 to-transparent">
         <h2 className="text-3xl font-black uppercase tracking-tight text-main">Manage Users</h2>
 
-        <div className="flex items-center gap-2 p-1 bg-canvas rounded-control border border-border">
+        <div className="flex items-center gap-2 p-1 bg-canvas rounded-2xl border border-border">
           <button
             type="button"
             onClick={() => setActiveFilter((prev) => (prev === "admin" ? null : "admin"))}
-            className={`h-10 px-6 rounded-control transition-all font-bold uppercase tracking-widest text-[10px] ${
+            className={`h-10 px-6 rounded-xl transition-all font-bold uppercase tracking-widest text-[10px] ${
               activeFilter === "admin"
-                ? "bg-teal-500 text-white shadow-card"
+                ? "bg-teal-500 text-white shadow-lg shadow-teal-500/20"
                 : "text-muted hover:bg-canvas-alt"
             }`}
           >
@@ -683,9 +612,9 @@ function UsersPage() {
           <button
             type="button"
             onClick={() => setActiveFilter((prev) => (prev === "user" ? null : "user"))}
-            className={`h-10 px-6 rounded-control transition-all font-bold uppercase tracking-widest text-[10px] ${
+            className={`h-10 px-6 rounded-xl transition-all font-bold uppercase tracking-widest text-[10px] ${
               activeFilter === "user"
-                ? "bg-teal-500 text-white shadow-card"
+                ? "bg-teal-500 text-white shadow-lg shadow-teal-500/20"
                 : "text-muted hover:bg-canvas-alt"
             }`}
           >
@@ -698,7 +627,7 @@ function UsersPage() {
             type="button"
             onClick={() => setIsAddAdminOpen(true)}
             disabled={!isSuperAdmin}
-            className="h-12 px-6 rounded-control text-white bg-teal-500 font-black uppercase tracking-widest text-[11px] hover:opacity-90 transition-all shadow-card disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="h-12 px-6 rounded-2xl text-white bg-teal-500 font-black uppercase tracking-widest text-[11px] hover:opacity-90 transition-all shadow-xl shadow-teal-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             <PlusIcon />
             Add Admin
@@ -706,44 +635,30 @@ function UsersPage() {
         </div>
       </div>
 
-      <div className="px-4 sm:px-8 py-4 border-b border-border flex flex-wrap items-center gap-3 justify-between">
+      {/* Search / Filters */}
+      <div className="px-8 py-4 border-b border-border flex items-center gap-3 justify-between">
         <input
           type="text"
-          aria-label="Search by name or email"
           placeholder="Search by name or email..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setPage(1);
           }}
-          className="h-10 px-4 rounded-control border border-border bg-canvas text-sm font-medium text-main focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-none transition-all flex-1 min-w-[200px]"
+          className="h-10 px-4 rounded-xl border border-border bg-canvas text-sm font-medium text-main focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-none transition-all flex-1"
         />
 
         <select
-          aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="h-10 px-4 rounded-control border border-border bg-canvas text-sm font-bold text-muted focus:border-teal-500 outline-none transition-all"
+          className="h-10 px-4 rounded-xl border border-border bg-canvas text-sm font-bold text-muted focus:border-teal-500 outline-none transition-all"
         >
           <option value="all">All Status</option>
           <option value="active">Active</option>
           <option value="on-hold">Dismissed</option>
-        </select>
-
-        <select
-          aria-label="Sort accounts"
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          className="h-10 px-4 rounded-control border border-border bg-canvas text-sm font-bold text-muted focus:border-teal-500 outline-none transition-all"
-        >
-          {USER_SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
         </select>
 
         {search && (
@@ -754,12 +669,13 @@ function UsersPage() {
               setDebouncedSearch("");
               setPage(1);
             }}
-            className="h-10 px-4 rounded-control border border-border text-sm font-bold text-muted hover:bg-canvas-alt transition-all"
+            className="h-10 px-4 rounded-xl border border-border text-sm font-bold text-muted hover:bg-canvas-alt transition-all"
           >
             ✕ Clear
           </button>
         )}
 
+        {/* Count Summary */}
         <div className="flex items-center gap-4 ml-auto text-[11px] font-black uppercase tracking-widest text-muted">
           <span>
             Total: <span className="text-main">{visibleAccounts.length}</span>
@@ -785,141 +701,132 @@ function UsersPage() {
         </div>
       </div>
 
-      <SavedViewsBar
-        savedViews={savedViews}
-        activeViewId={activeViewId}
-        onApplyView={handleApplyView}
-        onCreateView={handleCreateView}
-        onRenameView={handleRenameView}
-        onDeleteView={handleDeleteView}
-      />
+      {/* Users Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1000px]">
+          <thead className="text-left text-[10px] font-black uppercase tracking-widest text-muted border-b border-border bg-canvas-alt/10">
+            <tr>
+              <th className="p-6">Name</th>
+              <th>Email</th>
+              <th>Type</th>
+              <th>Role</th>
+              <th>Created</th>
+              <th>Status</th>
+              <th className="pr-8 text-right">Actions</th>
+            </tr>
+          </thead>
 
-      <div className="mt-4 bg-card border border-border rounded-card shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px]">
-            <thead className="text-left text-[10px] font-black uppercase tracking-widest text-muted border-b border-border bg-canvas-alt/10">
-              <tr>
-                <th className="p-6">Name</th>
-                <th>Email</th>
-                <th>Type</th>
-                <th>Role</th>
-                <th>Created</th>
-                <th>Status</th>
-                <th className="pr-8 text-right">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody className="text-sm">
-              {visibleAccounts.length > 0 ? (
-                visibleAccounts.map((account) => (
-                  <tr
-                    key={account.id}
-                    className="border-b border-border hover:bg-canvas-alt/50 transition-all group"
-                  >
-                    <td className="p-6">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-10 h-10 rounded-control flex items-center justify-center font-black uppercase text-[10px] ${
-                            account.type === "admin"
-                              ? "bg-teal-500/10 text-teal-500"
-                              : "bg-blue-500/10 text-blue-500"
-                          }`}
-                        >
-                          {account.name?.charAt(0)}
-                        </div>
-
-                        <div className="font-bold text-main tracking-tight">{account.name}</div>
-                      </div>
-                    </td>
-
-                    <td className="text-muted font-medium">{account.email}</td>
-
-                    <td>
-                      <span
-                        className={`inline-flex h-7 items-center px-3 rounded-control border text-[10px] font-black uppercase tracking-widest ${
+          <tbody className="text-sm">
+            {visibleAccounts.length > 0 ? (
+              visibleAccounts.map((account) => (
+                <tr
+                  key={account.id}
+                  className="border-b border-border hover:bg-canvas-alt/50 transition-all group"
+                >
+                  <td className="p-6">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center font-black uppercase text-[10px] ${
                           account.type === "admin"
-                            ? "border-teal-500/30 bg-teal-500/5 text-teal-500"
-                            : "border-border text-muted"
+                            ? "bg-teal-500/10 text-teal-500"
+                            : "bg-blue-500/10 text-blue-500"
                         }`}
                       >
-                        {account.type}
-                      </span>
-                    </td>
+                        {account.name?.charAt(0)}
+                      </div>
 
-                    <td className="uppercase text-[10px] font-black tracking-widest text-muted">
-                      {account.role}
-                    </td>
+                      <div className="font-bold text-main tracking-tight">{account.name}</div>
+                    </div>
+                  </td>
 
-                    <td className="text-muted font-bold text-[11px]">
-                      {account.createdAt ? new Date(account.createdAt).toLocaleDateString() : "-"}
-                    </td>
+                  <td className="text-muted font-medium">{account.email}</td>
 
-                    <td>
-                      {account.type === "user" && account.isBlocked ? (
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 rounded-full bg-red-500" />
-                          <span className="text-[10px] font-black uppercase tracking-widest text-red-500">
-                            Blocked
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`w-2 h-2 rounded-full ${
-                              account.status === "on-hold" ? "bg-orange-500" : "bg-green-500"
-                            } animate-pulse`}
-                          />
+                  <td>
+                    <span
+                      className={`inline-flex h-7 items-center px-3 rounded-lg border text-[10px] font-black uppercase tracking-widest ${
+                        account.type === "admin"
+                          ? "border-teal-500/30 bg-teal-500/5 text-teal-500"
+                          : "border-border text-muted"
+                      }`}
+                    >
+                      {account.type}
+                    </span>
+                  </td>
 
-                          <span
-                            className={`text-[10px] font-black uppercase tracking-widest ${
-                              account.status === "on-hold" ? "text-orange-500" : "text-green-500"
-                            }`}
-                          >
-                            {account.status || "active"}
-                          </span>
-                        </div>
-                      )}
-                    </td>
+                  <td className="uppercase text-[10px] font-black tracking-widest text-muted">
+                    {account.role}
+                  </td>
 
-                    <td className="pr-8 text-right">
-                      <ActionMenu
-                        account={account}
-                        isSuperAdmin={isSuperAdmin}
-                        onAction={handleAction}
-                      />
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="7" className="p-20 text-center text-muted italic">
-                    {loading ? (
-                      <div className="flex flex-col items-center gap-4 opacity-50">
-                        <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
-                        <p className="text-sm font-black uppercase tracking-widest">Searching...</p>
+                  <td className="text-muted font-bold text-[11px]">
+                    {account.createdAt ? new Date(account.createdAt).toLocaleDateString() : "-"}
+                  </td>
+
+                  <td>
+                    {account.type === "user" && account.isBlocked ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-red-500" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-red-500">
+                          Blocked
+                        </span>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center gap-4 opacity-30">
-                        <ShieldAlert className="w-12 h-12" />
-                        <p className="text-lg font-black uppercase tracking-widest">
-                          No accounts matched.
-                        </p>
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`w-2 h-2 rounded-full ${
+                            account.status === "on-hold" ? "bg-orange-500" : "bg-green-500"
+                          } animate-pulse`}
+                        />
+
+                        <span
+                          className={`text-[10px] font-black uppercase tracking-widest ${
+                            account.status === "on-hold" ? "text-orange-500" : "text-green-500"
+                          }`}
+                        >
+                          {account.status || "active"}
+                        </span>
                       </div>
                     )}
                   </td>
+
+                  <td className="pr-8 text-right">
+                    <ActionMenu
+                      account={account}
+                      isSuperAdmin={isSuperAdmin}
+                      onAction={handleAction}
+                    />
+                  </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="7" className="p-20 text-center text-muted italic">
+                  {loading ? (
+                    <div className="flex flex-col items-center gap-4 opacity-50">
+                      <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
+                      <p className="text-sm font-black uppercase tracking-widest">Searching...</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-4 opacity-30">
+                      <ShieldAlert className="w-12 h-12" />
+                      <p className="text-lg font-black uppercase tracking-widest">
+                        No accounts matched.
+                      </p>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
+      {/* Pagination */}
       <div className="flex items-center justify-center gap-4 py-6">
         <button
           type="button"
           disabled={page === 1}
           onClick={() => setPage(page - 1)}
-          className="px-4 py-2 rounded-control border border-border disabled:opacity-50"
+          className="px-4 py-2 rounded-lg border border-border disabled:opacity-50"
         >
           Prev
         </button>
@@ -932,22 +839,23 @@ function UsersPage() {
           type="button"
           disabled={page === totalPages}
           onClick={() => setPage(page + 1)}
-          className="px-4 py-2 rounded-control border border-border disabled:opacity-50"
+          className="px-4 py-2 rounded-lg border border-border disabled:opacity-50"
         >
           Next
         </button>
       </div>
 
+      {/* Add Admin Modal */}
       {isAddAdminOpen && (
         <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-card border border-border w-full max-w-md rounded-card shadow-lg overflow-hidden animate-in zoom-in-95 duration-300">
-            <div className="p-6 border-b border-border flex items-center justify-between bg-card">
+          <div className="bg-card border border-border w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+            <div className="p-6 border-b border-border flex items-center justify-between bg-linear-to-r from-teal-500/5 to-transparent">
               <h3 className="text-xl font-bold text-main tracking-tight uppercase">Create Admin</h3>
 
               <button
                 type="button"
                 onClick={() => setIsAddAdminOpen(false)}
-                className="w-10 h-10 rounded-control border border-border flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
+                className="w-10 h-10 rounded-xl border border-border flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
               >
                 <XIcon />
               </button>
@@ -965,7 +873,7 @@ function UsersPage() {
                   value={formData.name}
                   onChange={onFieldChange}
                   required
-                  className="w-full h-12 px-5 rounded-control bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-medium text-main"
+                  className="w-full h-12 px-5 rounded-2xl bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-medium text-main"
                 />
               </div>
 
@@ -980,7 +888,7 @@ function UsersPage() {
                   value={formData.email}
                   onChange={onFieldChange}
                   required
-                  className="w-full h-12 px-5 rounded-control bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-medium text-main"
+                  className="w-full h-12 px-5 rounded-2xl bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-medium text-main"
                 />
               </div>
 
@@ -996,7 +904,7 @@ function UsersPage() {
                   onChange={onFieldChange}
                   required
                   minLength={8}
-                  className="w-full h-12 px-5 rounded-control bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-bold text-main"
+                  className="w-full h-12 px-5 rounded-2xl bg-canvas border border-border focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-hidden transition-all font-bold text-main"
                 />
 
                 {formData.password &&
@@ -1038,7 +946,7 @@ function UsersPage() {
                 </p>
               </div>
 
-              <div className="flex items-start gap-3 p-4 rounded-card bg-teal-500/5 border border-teal-500/10">
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-teal-500/5 border border-teal-500/10">
                 <ShieldAlert className="w-5 h-5 text-teal-500 shrink-0" />
 
                 <p className="text-[10px] text-muted font-bold leading-relaxed uppercase tracking-tight">
@@ -1060,7 +968,7 @@ function UsersPage() {
                     setIsAddAdminOpen(false);
                     setSubmitError(null);
                   }}
-                  className="flex-1 h-14 rounded-control border border-border font-bold uppercase tracking-widest text-[11px] hover:bg-canvas-alt transition-all"
+                  className="flex-1 h-14 rounded-2xl border border-border font-bold uppercase tracking-widest text-[11px] hover:bg-canvas-alt transition-all"
                 >
                   Cancel
                 </button>
@@ -1068,7 +976,7 @@ function UsersPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-2 h-14 rounded-control bg-teal-500 text-white font-bold uppercase tracking-widest text-[11px] hover:bg-teal-600 shadow-card transition-all disabled:opacity-50"
+                  className="flex-2 h-14 rounded-2xl bg-teal-500 text-white font-bold uppercase tracking-widest text-[11px] hover:bg-teal-600 shadow-xl shadow-teal-500/20 transition-all disabled:opacity-50"
                 >
                   {isSubmitting ? "Creating..." : "Create Admin"}
                 </button>
@@ -1078,10 +986,12 @@ function UsersPage() {
         </div>
       )}
 
+      {/* Delete Modal */}
       {deleteModal.open && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-card border border-border bg-card shadow-lg overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="p-6 border-b border-border bg-card flex items-center justify-between">
+          <div className="w-full max-w-lg rounded-3xl border border-border bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="p-6 border-b border-border bg-linear-to-r from-red-500/5 to-transparent flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight text-main">
                   Delete Account
@@ -1098,15 +1008,16 @@ function UsersPage() {
                     account: null,
                   })
                 }
-                className="w-10 h-10 rounded-control border border-border flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
+                className="w-10 h-10 rounded-xl border border-border flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
               >
                 <XIcon />
               </button>
             </div>
 
+            {/* Body */}
             <div className="p-6 space-y-5">
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-control bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
                   <Trash2 className="w-6 h-6" />
                 </div>
 
@@ -1123,7 +1034,8 @@ function UsersPage() {
                 </div>
               </div>
 
-              <div className="rounded-card border border-border bg-canvas p-4 space-y-2">
+              {/* User Info */}
+              <div className="rounded-2xl border border-border bg-canvas p-4 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted font-bold uppercase text-[10px] tracking-widest">
                     Email
@@ -1143,6 +1055,7 @@ function UsersPage() {
                 </div>
               </div>
 
+              {/* Buttons */}
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -1152,7 +1065,7 @@ function UsersPage() {
                       account: null,
                     })
                   }
-                  className="flex-1 h-14 rounded-control border border-border font-black uppercase tracking-widest text-[11px] hover:bg-canvas-alt transition-all"
+                  className="flex-1 h-14 rounded-2xl border border-border font-black uppercase tracking-widest text-[11px] hover:bg-canvas-alt transition-all"
                 >
                   Cancel
                 </button>
@@ -1160,7 +1073,7 @@ function UsersPage() {
                 <button
                   type="button"
                   onClick={confirmDelete}
-                  className="flex-1 h-14 rounded-control bg-red-500 text-white font-black uppercase tracking-widest text-[11px] hover:bg-red-600 shadow-card transition-all"
+                  className="flex-1 h-14 rounded-2xl bg-red-500 text-white font-black uppercase tracking-widest text-[11px] hover:bg-red-600 shadow-xl shadow-red-500/20 transition-all"
                 >
                   Delete Account
                 </button>

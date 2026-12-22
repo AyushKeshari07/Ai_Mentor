@@ -1,7 +1,7 @@
 import express from "express";
 import crypto from "crypto";
 import { razorpayPaymentLimiter } from "../middleware/rateLimiter.js";
-import { Transaction, UniqueConstraintError } from "sequelize";
+import { Transaction } from "sequelize";
 
 import User from "../models/User.js";
 import Payment from "../models/Payment.js";
@@ -137,6 +137,8 @@ router.post(
       } catch (razorpayErr) {
         await payment.update({ status: "failed" });
 
+        log.error({ err: razorpayErr }, "Razorpay order creation failed");
+
         throw razorpayErr;
       }
 
@@ -260,17 +262,6 @@ router.post(
         // Idempotent response for an already-verified payment.
         if (payment.status === "success") {
           await transaction.rollback();
-
-          if (payment.razorpayPaymentId !== razorpay_payment_id) {
-            return res.status(409).json({
-              success: false,
-              error: {
-                code: "CONFLICT",
-                message: "Order was already verified with a different payment",
-                details: [],
-              },
-            });
-          }
 
           return res.status(200).json({
             success: true,
@@ -398,21 +389,6 @@ router.post(
         message: "Payment verified successfully",
       });
     } catch (error) {
-      if (error instanceof UniqueConstraintError) {
-        log.warn(
-          { razorpayOrderId: orderIdForLog },
-          "Razorpay verification conflicts with an existing payment",
-        );
-        return res.status(409).json({
-          success: false,
-          error: {
-            code: "CONFLICT",
-            message: "Payment or course has already been verified",
-            details: [],
-          },
-        });
-      }
-
       log.error(
         {
           razorpayOrderId: orderIdForLog,

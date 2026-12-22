@@ -7,15 +7,14 @@ let _id = 0;
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
-  const showToast = useCallback((message, type = "error", options = {}) => {
+  const showToast = useCallback((message, type = "error") => {
     const id = ++_id;
-    const { action = null, duration = 4000 } = options;
+    setToasts((prev) => [...prev, { id, message, type }]);
 
-    setToasts((prev) => [...prev, { id, message, type, action, duration }]);
-
+    // Auto-dismiss after 4 seconds
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, duration);
+    }, 4000);
   }, []);
 
   const dismiss = useCallback((id) => {

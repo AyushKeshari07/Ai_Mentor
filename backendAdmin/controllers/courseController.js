@@ -2,7 +2,9 @@ import { Course, AdminNotification, Module, Lesson, User } from "../models/index
 import { Op, Sequelize } from "sequelize";
 import { generateCourseSyllabus } from "./syllabusController.js";
 import { sendServerError } from "../utils/apiError.js";
-import { changeCourseStatus, CourseStateError } from "../services/courseStateService.js";
+
+// Valid status values
+const VALID_STATUSES = ["published", "disabled", "deleted"];
 
 /**
  * @desc    Get all courses (admin sees ALL statuses)
@@ -66,23 +68,52 @@ export const createCourse = async (req, res) => {
 /**
  * @desc    Update course status (published / disabled / deleted)
  * @route   PATCH /api/admin/courses/:id/status
- * @body    { status, expectedUpdatedAt? }
- * @access  Private (delete and restore require superadmin)
- *
- * The change runs in a transaction with a row lock, validates the transition
- * on the server, rejects stale updates when expectedUpdatedAt is sent, and
- * notifies admins only after the change has been committed.
+ * @access  Private (delete requires superadmin)
  */
 export const updateCourseStatus = async (req, res) => {
   try {
-    const { status, expectedUpdatedAt } = req.body ?? {};
-    const { course } = await changeCourseStatus({
-      courseId: req.params.id,
-      status,
-      actorRole: req.admin?.role,
-      actorId: req.admin?.id,
-      expectedUpdatedAt,
-    });
+    const { id } = req.params;
+    const { status } = req.body;
+
+    // Validate status value
+    if (!status || !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}`,
+      });
+    }
+
+    // Soft-deleting requires superadmin
+    if (status === "deleted" && req.admin.role !== "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only superadmin can soft-delete courses",
+      });
+    }
+
+    const course = await Course.findByPk(id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Course not found" });
+    }
+
+    // Update status
+    course.status = status;
+    await course.save();
+
+    // 🔔 Create notification for the status change
+    const statusLabels = {
+      published: "Published",
+      disabled: "Disabled",
+      deleted: "Soft Deleted",
+    };
+    AdminNotification.create({
+      title: `Course ${statusLabels[status] || status}`,
+      message: `"${course.title}" has been set to ${statusLabels[status] || status}.`,
+      type: "course",
+      unread: true,
+    }).catch((err) => console.error("Notification error:", err.message));
+
+    console.log(`✅ Course ${id} status changed to: ${status}`);
 
     res.status(200).json({
       success: true,
@@ -90,9 +121,6 @@ export const updateCourseStatus = async (req, res) => {
       data: course,
     });
   } catch (error) {
-    if (error instanceof CourseStateError) {
-      return res.status(error.status).json({ success: false, message: error.message });
-    }
     return sendServerError(req, res, error, "courseController.updateCourseStatus");
   }
 };
@@ -108,91 +136,64 @@ export const updateCourseStatus = async (req, res) => {
 export const deleteCourseHard = async (req, res) => {
   try {
     const { id } = req.params;
-    const force = req.query.force === "true";
 
-    const result = await Course.sequelize.transaction(async (transaction) => {
-      const course = await Course.findByPk(id, { transaction });
-      if (!course) {
-        return {
-          status: 404,
-          body: { success: false, message: "Course not found" },
-        };
-      }
+    const course = await Course.findByPk(id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Course not found" });
+    }
 
-      const isPostgres = Course.sequelize.getDialect() === "postgres";
-      const candidateUsers = await User.findAll({
-        ...(isPostgres
-          ? {
-              where: Sequelize.literal(
-                `"purchasedCourses"::jsonb @> '[{"courseId": ${Number(id)}}]'`,
-              ),
-            }
-          : {}),
-        attributes: ["id", "name", "purchasedCourses"],
-        transaction,
-      });
+    // Import User to check enrollments and clean up JSONB
+    const { User } = await import("../models/index.js");
 
-      const enrolledUsers = isPostgres
-        ? candidateUsers
-        : candidateUsers.filter((u) =>
-            (u.purchasedCourses || []).some((c) => Number(c.courseId) === Number(id)),
-          );
-
-      // If force flag is not set and there are enrolled users, warn admin
-      if (enrolledUsers.length > 0 && !force) {
-        return {
-          status: 409,
-          body: {
-            success: false,
-            message: `${enrolledUsers.length} student(s) are enrolled in this course. Use ?force=true to confirm permanent deletion.`,
-            enrolledCount: enrolledUsers.length,
-            enrolledUsers: enrolledUsers.map((u) => ({ id: u.id, name: u.name })),
-          },
-        };
-      }
-
-      const courseTitle = course.title;
-
-      // Destroy the course (CASCADE handles Modules → Lessons → LessonContent)
-      await course.destroy({ transaction });
-
-      // Clean up orphaned courseId references from Users.purchasedCourses
-      if (enrolledUsers.length > 0) {
-        console.log(`🧹 Cleaning up purchasedCourses for ${enrolledUsers.length} users...`);
-        for (const user of enrolledUsers) {
-          user.purchasedCourses = (user.purchasedCourses || []).filter(
-            (c) => Number(c.courseId) !== Number(id),
-          );
-          user.changed("purchasedCourses", true);
-          await user.save({ transaction });
-        }
-        console.log("   ✅ Cleanup complete.");
-      }
-
-      // 🔔 Create notification for the hard delete inside the transaction
-      await AdminNotification.create(
-        {
-          title: "Course Permanently Deleted",
-          message: `"${courseTitle}" has been permanently deleted from the database.`,
-          type: "course",
-          unread: true,
-        },
-        { transaction },
-      );
-
-      console.log(`🗑️ Course "${courseTitle}" (ID: ${id}) permanently deleted.`);
-
-      return {
-        status: 200,
-        body: {
-          success: true,
-          message: `Course "${courseTitle}" has been permanently deleted.`,
-          cleanedUpUsers: enrolledUsers.length,
-        },
-      };
+    // Check for enrolled users
+    const enrolledUsers = await User.findAll({
+      where: Sequelize.literal(`"purchasedCourses"::jsonb @> '[{"courseId": ${Number(id)}}]'`),
+      attributes: ["id", "name", "purchasedCourses"],
     });
 
-    return res.status(result.status).json(result.body);
+    // If force flag is not set and there are enrolled users, warn admin
+    const force = req.query.force === "true";
+    if (enrolledUsers.length > 0 && !force) {
+      return res.status(409).json({
+        success: false,
+        message: `${enrolledUsers.length} student(s) are enrolled in this course. Use ?force=true to confirm permanent deletion.`,
+        enrolledCount: enrolledUsers.length,
+        enrolledUsers: enrolledUsers.map((u) => ({ id: u.id, name: u.name })),
+      });
+    }
+
+    const courseTitle = course.title;
+
+    // Destroy the course (CASCADE handles Modules → Lessons → LessonContent)
+    await course.destroy();
+
+    // 🔔 Create notification for the hard delete
+    AdminNotification.create({
+      title: "Course Permanently Deleted",
+      message: `"${courseTitle}" has been permanently deleted from the database.`,
+      type: "course",
+      unread: true,
+    }).catch((err) => console.error("Notification error:", err.message));
+
+    // Clean up orphaned courseId references from Users.purchasedCourses
+    if (enrolledUsers.length > 0) {
+      console.log(`🧹 Cleaning up purchasedCourses for ${enrolledUsers.length} users...`);
+      for (const user of enrolledUsers) {
+        user.purchasedCourses = (user.purchasedCourses || []).filter(
+          (c) => Number(c.courseId) !== Number(id),
+        );
+        await user.save();
+      }
+      console.log("   ✅ Cleanup complete.");
+    }
+
+    console.log(`🗑️ Course "${courseTitle}" (ID: ${id}) permanently deleted.`);
+
+    res.status(200).json({
+      success: true,
+      message: `Course "${courseTitle}" has been permanently deleted.`,
+      cleanedUpUsers: enrolledUsers.length,
+    });
   } catch (error) {
     return sendServerError(req, res, error, "courseController.deleteCourseHard");
   }
