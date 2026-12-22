@@ -13,6 +13,9 @@ import {
   addModules,
   generateCourseSyllabusWithAI,
   getRecommendedCourses,
+  addCourseToWishlist,
+  removeCourseFromWishlist,
+  getWishlist,
 } from "../controllers/courseController.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { admin } from "../middleware/authMiddleware.js";
@@ -40,10 +43,18 @@ router.route("/").get(getCourses);
 router.route("/my-courses").get(protect, getMyCourses);
 router.route("/stats/cards").get(protect, getStatsCards);
 router.route("/recommendations").get(protect, getRecommendedCourses);
+
+// COURSE WISHLIST (PROTECTED)
+router.route("/wishlist").get(protect, getWishlist);
+router
+  .route("/wishlist/:courseId")
+  .post(protect, addCourseToWishlist)
+  .delete(protect, removeCourseFromWishlist);
+
 // COURSE LEARNING
 router.route("/:id/learning").get(protect, getCourseLearningData);
 
-// DYNAMIC (ALWAYS LAST)
+// DYNAMIC
 router.route("/:id").get(getCourseById);
 
 // ADMIN (PROTECTED + ADMIN ONLY)
