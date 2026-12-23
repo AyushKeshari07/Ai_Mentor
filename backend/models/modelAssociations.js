@@ -8,6 +8,7 @@ import AIVideo from "./AIVideo.js";
 import CalendarTask from "./CalendarTask.js";
 import CourseFeedback from "./CourseFeedback.js";
 import FlashcardDeck from "./FlashcardDeck.js";
+import QuizAttempt from "./QuizAttempt.js";
 
 /* ======================
    COURSE → MODULE
@@ -159,6 +160,21 @@ Lesson.hasMany(FlashcardDeck, {
 });
 
 FlashcardDeck.belongsTo(Lesson, { foreignKey: "lessonId" });
+User.hasMany(QuizAttempt, {
+  foreignKey: "userId",
+  as: "quizAttempts",
+  onDelete: "CASCADE",
+});
+
+QuizAttempt.belongsTo(User, { foreignKey: "userId" });
+
+Lesson.hasMany(QuizAttempt, {
+  foreignKey: "lessonId",
+  as: "quizAttempts",
+  onDelete: "CASCADE",
+});
+
+QuizAttempt.belongsTo(Lesson, { foreignKey: "lessonId" });
 
 export {
   Course,
@@ -171,4 +187,5 @@ export {
   CalendarTask,
   CourseFeedback,
   FlashcardDeck,
+  QuizAttempt,
 };

@@ -44,4 +44,15 @@ export const explainCodeSchema = z.object({
   mode: z.enum(["explain", "debug", "optimize"]),
 });
 
+export const generateQuizSchema = z.object({
+  courseId: z.coerce.number().int().positive(),
+  lessonId: z.coerce.number().int().positive(),
+});
+
+export const submitQuizSchema = z.object({
+  answers: z
+    .array(z.union([z.number().int().min(0).max(3), z.null()]))
+    .min(1)
+    .max(20),
+});
 export { chatSchema, chatRequestSchema } from "./chatSchema.js";
