@@ -17,6 +17,7 @@ import API_BASE_URL from "../lib/api";
 import FloatingAssistant from "../components/common/FloatingAssistant";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import { getErrorMessage } from "../lib/errorHandling.js";
+import { Helmet } from "react-helmet-async";
 
 const WatchedVideos = () => {
   const { t } = useTranslation();
@@ -75,23 +76,35 @@ const WatchedVideos = () => {
   }, []);
 
   if (loading) {
-    return <LoadingSpinner label={t("watched.loading")} />;
+    return (
+      <>
+        <Helmet>
+          <title>Watched Videos | UptoSkills</title>
+        </Helmet>
+        <LoadingSpinner label={t("watched.loading")} />
+      </>
+    );
   }
 
   if (error) {
     return (
-      <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
-        <div className="max-w-md text-center">
-          <p className="mb-4 text-red-600 dark:text-red-400">{error}</p>
-          <button
-            type="button"
-            onClick={fetchWatchedVideos}
-            className="rounded-lg bg-orange-500 px-4 py-2 font-medium text-white hover:bg-orange-600"
-          >
-            Try again
-          </button>
-        </div>
-      </main>
+      <>
+        <Helmet>
+          <title>Watched Videos | UptoSkills</title>
+        </Helmet>
+        <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
+          <div className="max-w-md text-center">
+            <p className="mb-4 text-red-600 dark:text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={fetchWatchedVideos}
+              className="rounded-lg bg-orange-500 px-4 py-2 font-medium text-white hover:bg-orange-600"
+            >
+              Try again
+            </button>
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -409,6 +422,9 @@ const WatchedVideos = () => {
 
   return (
     <>
+      <Helmet>
+        <title>Watched Videos | UptoSkills</title>
+      </Helmet>
       {/* Main Dashboard Content */}
       <main className="flex-1 p-4 md:p-6 lg:p-8">
         {/* Page Title */}
