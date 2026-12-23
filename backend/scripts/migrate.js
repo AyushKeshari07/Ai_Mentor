@@ -45,9 +45,7 @@ export function selectRollbackMigration(
     return null;
   }
 
-  const latest = [...executedMigrations]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .at(-1);
+  const latest = [...executedMigrations].sort((a, b) => a.name.localeCompare(b.name)).at(-1);
 
   if (!eligibleNames.includes(latest.name)) {
     throw new Error(
@@ -311,10 +309,7 @@ async function main() {
       await ensureOwnershipTable();
 
       const executedMigrations = await umzug.executed();
-      const lastMigration = selectRollbackMigration(
-        executedMigrations,
-        rollbackMigrationNames,
-      );
+      const lastMigration = selectRollbackMigration(executedMigrations, rollbackMigrationNames);
 
       if (!lastMigration) {
         console.log("No migrations to undo.");
