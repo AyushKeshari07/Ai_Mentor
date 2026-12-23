@@ -56,9 +56,7 @@ def test_wrong_length_vector_rejected_before_db() -> None:
         assert_embedding_vector_length([0.1, 0.2], expected_dimensions=3)
 
     with pytest.raises(EmbeddingInvalidResponseError):
-        assert_embedding_batch_lengths(
-            [[0.1, 0.2, 0.3], [0.4, 0.5]], expected_dimensions=3
-        )
+        assert_embedding_batch_lengths([[0.1, 0.2, 0.3], [0.4, 0.5]], expected_dimensions=3)
 
     metadata = build_chunk_embedding_metadata(
         [0.1, 0.2, 0.3],
@@ -73,9 +71,7 @@ def test_wrong_length_vector_rejected_before_db() -> None:
 
 
 def test_model_filter_clause_excludes_other_models() -> None:
-    predicate, params = model_filter_clause(
-        model_name="text-embedding-004", table_alias="c"
-    )
+    predicate, params = model_filter_clause(model_name="text-embedding-004", table_alias="c")
     assert predicate == '"c"."embedding_model" = %s'
     assert params == ("text-embedding-004",)
 
@@ -93,9 +89,7 @@ def test_count_mismatched_model_rows_returns_count_only() -> None:
     assert count == 4
 
 
-def _configure_pool_env_from_url(
-    monkeypatch: pytest.MonkeyPatch, database_url: str
-) -> None:
+def _configure_pool_env_from_url(monkeypatch: pytest.MonkeyPatch, database_url: str) -> None:
     parsed = urlsplit(database_url)
     database_name = parsed.path.lstrip("/")
     monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
@@ -181,10 +175,7 @@ def test_pgvector_schema_mismatch_and_model_filter_integration(
                 assert returned_ids == [1]
 
                 # 4. Mismatched row count reports 1 without returning content
-                assert (
-                    count_mismatched_model_rows(cursor, configured_model="model-v2")
-                    == 1
-                )
+                assert count_mismatched_model_rows(cursor, configured_model="model-v2") == 1
             connection.rollback()
     finally:
         db.close_database_pool()

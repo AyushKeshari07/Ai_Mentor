@@ -49,9 +49,7 @@ def get_transcript(
 
         # GET requests use weak comparison for If-None-Match.
         matches = any(
-            validator == "*"
-            or validator.removeprefix("W/") == etag
-            for validator in validators
+            validator == "*" or validator.removeprefix("W/") == etag for validator in validators
         )
 
         if matches:
