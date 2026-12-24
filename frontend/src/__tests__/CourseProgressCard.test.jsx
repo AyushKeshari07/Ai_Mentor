@@ -62,5 +62,8 @@ describe("CourseProgressCard", () => {
 
     expect(screen.queryByText("Course E")).toBeNull();
     expect(screen.getByRole("link", { name: /Course D/i })).toHaveAttribute("href", "/learning/4");
+
+    const fillClasses = bars.map((bar) => bar.firstElementChild?.className);
+    expect(new Set(fillClasses).size).toBe(4);
   });
 });

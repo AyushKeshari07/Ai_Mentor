@@ -8,6 +8,13 @@ const clampProgress = (value) => {
   if (!Number.isFinite(num)) return 0;
   return Math.min(100, Math.max(0, Math.round(num)));
 };
+const PROGRESS_BAR_COLORS = [
+  "bg-teal-500 dark:bg-teal-400",
+  "bg-blue-500 dark:bg-blue-400",
+  "bg-orange-500 dark:bg-orange-400",
+  "bg-purple-500 dark:bg-purple-400",
+  "bg-emerald-500 dark:bg-emerald-400",
+];
 
 export default function CourseProgressCard({ courses = [], maxItems = 4, className = "" }) {
   const { t } = useTranslation();
@@ -73,13 +80,12 @@ export default function CourseProgressCard({ courses = [], maxItems = 4, classNa
         </div>
       ) : (
         <ul className="space-y-4">
-          {topCourses.map((course) => {
+          {topCourses.map((course, index) => {
             const title = course.title || "Course";
             const progress = course.normalizedProgress;
             const totalLessons = Number(course.totalLessons) || 0;
             const completedLessons = Number(course.completedLessons) || 0;
-            const isCompleted = progress >= 100;
-
+            const barColorClass = PROGRESS_BAR_COLORS[index % PROGRESS_BAR_COLORS.length];
             return (
               <li key={course.id ?? title}>
                 <Link
@@ -108,11 +114,7 @@ export default function CourseProgressCard({ courses = [], maxItems = 4, classNa
                     className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
                   >
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isCompleted
-                          ? "bg-teal-600 dark:bg-teal-500"
-                          : "bg-gradient-to-r from-[#00bea3] to-[#ff6d34]"
-                      }`}
+                      className={`h-full rounded-full transition-all duration-500 ${barColorClass}`}
                       style={{ width: `${progress}%` }}
                     />
                   </div>
