@@ -89,9 +89,7 @@ def test_transcript_endpoint_returns_etag(transcript_client, tmp_path):
     assert "ETag" in response.headers
 
 
-def test_transcript_endpoint_returns_304_for_matching_etag(
-    transcript_client, tmp_path
-):
+def test_transcript_endpoint_returns_304_for_matching_etag(transcript_client, tmp_path):
     filename = "python_basics_20261129_193000_12345678.txt"
     text_dir = tmp_path / "outputs" / "text"
     (text_dir / filename).write_text("Transcript content", encoding="utf-8")
@@ -109,9 +107,7 @@ def test_transcript_endpoint_returns_304_for_matching_etag(
     assert second_response.headers["ETag"] == etag
 
 
-def test_transcript_endpoint_returns_new_etag_when_content_changes(
-    transcript_client, tmp_path
-):
+def test_transcript_endpoint_returns_new_etag_when_content_changes(transcript_client, tmp_path):
     filename = "python_basics_20261129_193000_12345678.txt"
     text_dir = tmp_path / "outputs" / "text"
     transcript_file = text_dir / filename
@@ -139,9 +135,7 @@ def test_missing_transcript_does_not_return_304(transcript_client):
     assert "ETag" not in response.headers
 
 
-def test_transcript_endpoint_accepts_weak_etag(
-    transcript_client, tmp_path
-):
+def test_transcript_endpoint_accepts_weak_etag(transcript_client, tmp_path):
     filename = "python_basics_20261129_193000_12345678.txt"
     text_dir = tmp_path / "outputs" / "text"
     (text_dir / filename).write_text("Transcript content", encoding="utf-8")
@@ -158,9 +152,7 @@ def test_transcript_endpoint_accepts_weak_etag(
     assert response.content == b""
 
 
-def test_transcript_endpoint_accepts_wildcard_etag(
-    transcript_client, tmp_path
-):
+def test_transcript_endpoint_accepts_wildcard_etag(transcript_client, tmp_path):
     filename = "python_basics_20261129_193000_12345678.txt"
     text_dir = tmp_path / "outputs" / "text"
     (text_dir / filename).write_text("Transcript content", encoding="utf-8")
