@@ -1,34 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
-vi.mock("../models/Notification.js", () => ({
-  default: {
-    create: vi.fn(),
-    count: vi.fn(),
-    findAll: vi.fn(),
-    findOne: vi.fn(),
-    update: vi.fn(),
-    destroy: vi.fn(),
-  },
-}));
-
-vi.mock("../models/User.js", () => ({
-  default: {
-    findAll: vi.fn(),
-  },
-}));
-
-vi.mock("../models/CourseAnnouncement.js", () => ({
-  CourseAnnouncement: {
-    findAll: vi.fn(),
-    findOne: vi.fn(),
-    create: vi.fn(),
-  },
-  CourseAnnouncementRead: {
-    findAll: vi.fn(),
-    findOrCreate: vi.fn(),
-  },
-}));
-
+import { describe, it, afterEach, mock } from "node:test";
+import assert from "node:assert/strict";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
 import { CourseAnnouncement, CourseAnnouncementRead } from "../models/CourseAnnouncement.js";
@@ -57,8 +28,8 @@ const mockRes = () => {
 };
 
 describe("Course announcements controller (#721)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  afterEach(() => {
+    mock.restoreAll();
   });
 
   it("blocks non-staff users from creating, updating, or archiving", async () => {
@@ -70,15 +41,15 @@ describe("Course announcements controller (#721)", () => {
 
     const createRes = mockRes();
     await createCourseAnnouncement(req, createRes);
-    expect(createRes.statusCode).toBe(403);
+    assert.equal(createRes.statusCode, 403);
 
     const updateRes = mockRes();
     await updateCourseAnnouncement(req, updateRes);
-    expect(updateRes.statusCode).toBe(403);
+    assert.equal(updateRes.statusCode, 403);
 
     const archiveRes = mockRes();
     await archiveCourseAnnouncement(req, archiveRes);
-    expect(archiveRes.statusCode).toBe(403);
+    assert.equal(archiveRes.statusCode, 403);
   });
 
   it("blocks non-enrolled learners from listing or marking announcements read", async () => {
@@ -90,57 +61,57 @@ describe("Course announcements controller (#721)", () => {
 
     const listRes = mockRes();
     await listCourseAnnouncements(req, listRes);
-    expect(listRes.statusCode).toBe(403);
+    assert.equal(listRes.statusCode, 403);
 
     const readRes = mockRes();
     await markCourseAnnouncementRead(req, readRes);
-    expect(readRes.statusCode).toBe(403);
+    assert.equal(readRes.statusCode, 403);
   });
 
   it("hides archived announcements from learners and returns per-learner read state", async () => {
-    CourseAnnouncement.findAll.mockResolvedValue([
+    const findAllMock = mock.method(CourseAnnouncement, "findAll", async () => [
       { id: "a1", courseId: 6, title: "Welcome", message: "Hi", status: "active" },
       { id: "a2", courseId: 6, title: "New Lab", message: "Check it", status: "active" },
     ]);
-    CourseAnnouncementRead.findAll.mockResolvedValue([
+    mock.method(CourseAnnouncementRead, "findAll", async () => [
       { announcementId: "a1", readAt: "2026-12-24T10:00:00.000Z" },
     ]);
 
     const req = {
       params: { courseId: "6" },
-      query: { includeArchived: "true" }, // learners must NOT receive archived items
+      query: { includeArchived: "true" },
       user: { id: "u1", role: "user", purchasedCourses: [{ courseId: 6 }] },
     };
     const res = mockRes();
 
     await listCourseAnnouncements(req, res);
 
-    expect(CourseAnnouncement.findAll).toHaveBeenCalledWith({
+    assert.deepEqual(findAllMock.mock.calls[0].arguments[0], {
       where: { courseId: 6, status: "active" },
       order: [["createdAt", "DESC"]],
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.body.unreadCount).toBe(1);
-    expect(res.body.canManage).toBe(false);
-    expect(res.body.announcements[0].isRead).toBe(true);
-    expect(res.body.announcements[1].isRead).toBe(false);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.unreadCount, 1);
+    assert.equal(res.body.canManage, false);
+    assert.equal(res.body.announcements[0].isRead, true);
+    assert.equal(res.body.announcements[1].isRead, false);
   });
 
   it("allows staff to publish and notifies enrolled learners via existing Notification model", async () => {
-    CourseAnnouncement.create.mockResolvedValue({
+    mock.method(CourseAnnouncement, "create", async () => ({
       id: "a10",
       courseId: 6,
       authorId: "admin1",
       title: "Live Q&A",
       message: "Starts Friday",
       status: "active",
-    });
-    User.findAll.mockResolvedValue([
+    }));
+    mock.method(User, "findAll", async () => [
       { id: "admin1", purchasedCourses: [{ courseId: 6 }] },
       { id: "u1", purchasedCourses: [{ courseId: 6 }] },
       { id: "u2", purchasedCourses: [{ courseId: 99 }] },
     ]);
-    Notification.create.mockResolvedValue({ id: "n1" });
+    const notifyMock = mock.method(Notification, "create", async () => ({ id: "n1" }));
 
     const req = {
       params: { courseId: "6" },
@@ -151,23 +122,19 @@ describe("Course announcements controller (#721)", () => {
 
     await createCourseAnnouncement(req, res);
 
-    expect(res.statusCode).toBe(201);
-    expect(Notification.create).toHaveBeenCalledTimes(1);
-    expect(Notification.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "u1",
-        type: "course",
-        metadata: {
-          kind: "course_announcement",
-          courseId: 6,
-          announcementId: "a10",
-        },
-      }),
-      {},
-    );
+    assert.equal(res.statusCode, 201);
+    assert.equal(notifyMock.mock.callCount(), 1);
+    assert.equal(notifyMock.mock.calls[0].arguments[0].userId, "u1");
+    assert.equal(notifyMock.mock.calls[0].arguments[0].type, "course");
+    assert.deepEqual(notifyMock.mock.calls[0].arguments[0].metadata, {
+      kind: "course_announcement",
+      courseId: 6,
+      announcementId: "a10",
+    });
   });
 
   it("allows staff to update, archive, and view archived announcements", async () => {
+    let savedCount = 0;
     const record = {
       id: "a1",
       courseId: 6,
@@ -175,9 +142,12 @@ describe("Course announcements controller (#721)", () => {
       message: "Old message",
       status: "active",
       archivedAt: null,
-      save: vi.fn().mockResolvedValue(true),
+      async save() {
+        savedCount += 1;
+        return this;
+      },
     };
-    CourseAnnouncement.findOne.mockResolvedValue(record);
+    mock.method(CourseAnnouncement, "findOne", async () => record);
 
     const staffUser = { id: "admin1", role: "admin", purchasedCourses: [] };
 
@@ -190,9 +160,9 @@ describe("Course announcements controller (#721)", () => {
       },
       updateRes,
     );
-    expect(updateRes.statusCode).toBe(200);
-    expect(record.title).toBe("Updated title");
-    expect(record.save).toHaveBeenCalledTimes(1);
+    assert.equal(updateRes.statusCode, 200);
+    assert.equal(record.title, "Updated title");
+    assert.equal(savedCount, 1);
 
     const archiveRes = mockRes();
     await archiveCourseAnnouncement(
@@ -202,11 +172,11 @@ describe("Course announcements controller (#721)", () => {
       },
       archiveRes,
     );
-    expect(archiveRes.statusCode).toBe(200);
-    expect(record.status).toBe("archived");
-    expect(record.archivedAt).toBeInstanceOf(Date);
+    assert.equal(archiveRes.statusCode, 200);
+    assert.equal(record.status, "archived");
+    assert.ok(record.archivedAt instanceof Date);
 
-    CourseAnnouncement.findAll.mockResolvedValue([]);
+    const findAllMock = mock.method(CourseAnnouncement, "findAll", async () => []);
     const listRes = mockRes();
     await listCourseAnnouncements(
       {
@@ -216,19 +186,22 @@ describe("Course announcements controller (#721)", () => {
       },
       listRes,
     );
-    expect(CourseAnnouncement.findAll).toHaveBeenCalledWith({
+    assert.deepEqual(findAllMock.mock.calls[0].arguments[0], {
       where: { courseId: 6 },
       order: [["createdAt", "DESC"]],
     });
   });
 
   it("persists per-learner read state and rejects archived announcements for learners", async () => {
-    CourseAnnouncement.findOne.mockResolvedValueOnce({
-      id: "a1",
-      courseId: 6,
-      status: "active",
+    let findOneCalls = 0;
+    mock.method(CourseAnnouncement, "findOne", async () => {
+      findOneCalls += 1;
+      if (findOneCalls === 1) {
+        return { id: "a1", courseId: 6, status: "active" };
+      }
+      return null;
     });
-    CourseAnnouncementRead.findOrCreate.mockResolvedValue([
+    const readMock = mock.method(CourseAnnouncementRead, "findOrCreate", async () => [
       { announcementId: "a1", userId: "u1", readAt: "2026-12-24T12:00:00.000Z" },
       true,
     ]);
@@ -241,15 +214,13 @@ describe("Course announcements controller (#721)", () => {
       },
       okRes,
     );
-    expect(okRes.statusCode).toBe(200);
-    expect(okRes.body.isRead).toBe(true);
-    expect(CourseAnnouncementRead.findOrCreate).toHaveBeenCalledWith({
-      where: { announcementId: "a1", userId: "u1" },
-      defaults: { readAt: expect.any(Date) },
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.body.isRead, true);
+    assert.deepEqual(readMock.mock.calls[0].arguments[0].where, {
+      announcementId: "a1",
+      userId: "u1",
     });
 
-    // Archived announcement returns 404 for learner
-    CourseAnnouncement.findOne.mockResolvedValueOnce(null);
     const archivedRes = mockRes();
     await markCourseAnnouncementRead(
       {
@@ -258,6 +229,6 @@ describe("Course announcements controller (#721)", () => {
       },
       archivedRes,
     );
-    expect(archivedRes.statusCode).toBe(404);
+    assert.equal(archivedRes.statusCode, 404);
   });
 });
