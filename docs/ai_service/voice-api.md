@@ -265,6 +265,7 @@ Authorization: Bearer <access-token>
 The middleware validates the token using the configured OAuth issuer, audience, and JWKS endpoint.
 
 ### Authentication Error Responses
+
 For shared HTTP error conventions and response examples, see [Error conventions](error-conventions.md).
 
 | HTTP Status               | Description                                                                           |

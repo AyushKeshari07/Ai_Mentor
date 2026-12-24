@@ -44,17 +44,17 @@ The location, message, and error type depend on the submitted request.
 
 ## HTTP status codes
 
-| Status | Convention | AI service behavior |
-| --- | --- | --- |
-| 400 | Bad Request: invalid input or request conditions. | No explicit shared FastAPI handler for 400 was found in the inspected implementation. |
-| 401 | Unauthorized: credentials are missing or invalid. | Used for missing or invalid OAuth Bearer tokens and service keys. |
-| 403 | Forbidden: caller does not have the required permission. | OAuth middleware returns 403 when the required scope is missing. |
-| 404 | Not Found: requested resource does not exist. | Static video and transcript file routes return 404 when the requested file is unavailable. |
-| 422 | Unprocessable Entity: request data does not satisfy the endpoint schema. | FastAPI's default request validation response. |
-| 429 | Too Many Requests: a rate limit has been exceeded. | No explicit shared FastAPI 429 handler was found. Node API rate-limit behavior does not apply automatically. |
-| 500 | Internal Server Error: unexpected server-side failure. | No custom shared 500 response handler was found. Internal exception details should not be exposed. |
-| 502 | Bad Gateway: an upstream provider failure prevents the operation. | Code explanation returns 502 when both configured AI providers fail. |
-| 503 | Service Unavailable: service or required dependency is unavailable. | Used for missing authentication configuration, unavailable OAuth provider, service shutdown, busy generation queue, and certain provider failures. |
+| Status | Convention                                                               | AI service behavior                                                                                                                                |
+| ------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Bad Request: invalid input or request conditions.                        | No explicit shared FastAPI handler for 400 was found in the inspected implementation.                                                              |
+| 401    | Unauthorized: credentials are missing or invalid.                        | Used for missing or invalid OAuth Bearer tokens and service keys.                                                                                  |
+| 403    | Forbidden: caller does not have the required permission.                 | OAuth middleware returns 403 when the required scope is missing.                                                                                   |
+| 404    | Not Found: requested resource does not exist.                            | Static video and transcript file routes return 404 when the requested file is unavailable.                                                         |
+| 422    | Unprocessable Entity: request data does not satisfy the endpoint schema. | FastAPI's default request validation response.                                                                                                     |
+| 429    | Too Many Requests: a rate limit has been exceeded.                       | No explicit shared FastAPI 429 handler was found. Node API rate-limit behavior does not apply automatically.                                       |
+| 500    | Internal Server Error: unexpected server-side failure.                   | No custom shared 500 response handler was found. Internal exception details should not be exposed.                                                 |
+| 502    | Bad Gateway: an upstream provider failure prevents the operation.        | Code explanation returns 502 when both configured AI providers fail.                                                                               |
+| 503    | Service Unavailable: service or required dependency is unavailable.      | Used for missing authentication configuration, unavailable OAuth provider, service shutdown, busy generation queue, and certain provider failures. |
 
 The 400 and 429 entries describe general HTTP conventions, not confirmed responses from the inspected FastAPI handlers.
 
