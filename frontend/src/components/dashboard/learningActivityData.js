@@ -28,9 +28,7 @@ const isValidDateKey = (dateKey) => {
   const date = new Date(Date.UTC(year, month - 1, day, 12));
 
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 };
 
@@ -42,9 +40,7 @@ const getDateParts = (date, timeZone = ACTIVITY_TIME_ZONE) => {
     day: "2-digit",
   }).formatToParts(date);
 
-  return Object.fromEntries(
-    parts.map(({ type, value }) => [type, value]),
-  );
+  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
 };
 
 const getValidHours = (value) => {
@@ -53,10 +49,7 @@ const getValidHours = (value) => {
   return Number.isFinite(hours) && hours > 0 ? hours : 0;
 };
 
-export const getDateKey = (
-  value,
-  timeZone = ACTIVITY_TIME_ZONE,
-) => {
+export const getDateKey = (value, timeZone = ACTIVITY_TIME_ZONE) => {
   if (value === null || value === undefined || value === "") {
     return null;
   }
@@ -72,10 +65,8 @@ export const getDateKey = (
   return `${year}-${month}-${day}`;
 };
 
-export const getTodayDateKey = (
-  now = new Date(),
-  timeZone = ACTIVITY_TIME_ZONE,
-) => getDateKey(now, timeZone);
+export const getTodayDateKey = (now = new Date(), timeZone = ACTIVITY_TIME_ZONE) =>
+  getDateKey(now, timeZone);
 
 export const shiftDateKey = (dateKey, amount) => {
   if (!isValidDateKey(dateKey) || !Number.isInteger(amount)) {
@@ -84,9 +75,7 @@ export const shiftDateKey = (dateKey, amount) => {
 
   const [year, month, day] = dateKey.split("-").map(Number);
 
-  const date = new Date(
-    Date.UTC(year, month - 1, day + amount, 12),
-  );
+  const date = new Date(Date.UTC(year, month - 1, day + amount, 12));
 
   return date.toISOString().slice(0, 10);
 };
@@ -116,15 +105,10 @@ export const formatActivityDate = (dateKey) => {
 
   const [year, month, day] = dateKey.split("-").map(Number);
 
-  return DATE_LABEL_FORMATTER.format(
-    new Date(Date.UTC(year, month - 1, day, 12)),
-  );
+  return DATE_LABEL_FORMATTER.format(new Date(Date.UTC(year, month - 1, day, 12)));
 };
 
-export const buildDailyActivity = (
-  sessions = [],
-  timeZone = ACTIVITY_TIME_ZONE,
-) => {
+export const buildDailyActivity = (sessions = [], timeZone = ACTIVITY_TIME_ZONE) => {
   const totals = new Map();
 
   if (!Array.isArray(sessions)) {
@@ -134,9 +118,7 @@ export const buildDailyActivity = (
   sessions.forEach((session) => {
     const dateKey = getDateKey(session?.date, timeZone);
 
-    const hours = getValidHours(
-      session?.hours ?? session?.duration ?? 0,
-    );
+    const hours = getValidHours(session?.hours ?? session?.duration ?? 0);
 
     if (!dateKey || hours <= 0) {
       return;
@@ -175,9 +157,7 @@ export const calculateStreaks = (
     (Array.isArray(dailyActivity) ? dailyActivity : [])
       .filter(
         (entry) =>
-          isValidDateKey(entry?.date) &&
-          getValidHours(entry?.hours) > 0 &&
-          entry.date <= today,
+          isValidDateKey(entry?.date) && getValidHours(entry?.hours) > 0 && entry.date <= today,
       )
       .map((entry) => entry.date),
   );
@@ -200,10 +180,7 @@ export const calculateStreaks = (
   let previousDate = null;
 
   sortedDates.forEach((date) => {
-    runningStreak =
-      previousDate && shiftDateKey(previousDate, 1) === date
-        ? runningStreak + 1
-        : 1;
+    runningStreak = previousDate && shiftDateKey(previousDate, 1) === date ? runningStreak + 1 : 1;
 
     bestStreak = Math.max(bestStreak, runningStreak);
     previousDate = date;
@@ -231,22 +208,13 @@ export const buildWeeklyActivity = (
     weekday: "short",
   }).format(now);
 
-  const weekdayIndex = [
-    "Sun",
-    "Mon",
-    "Tue",
-    "Wed",
-    "Thu",
-    "Fri",
-    "Sat",
-  ].indexOf(weekday);
+  const weekdayIndex = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
 
   if (weekdayIndex === -1) {
     return [];
   }
 
-  const mondayOffset =
-    weekdayIndex === 0 ? -6 : 1 - weekdayIndex;
+  const mondayOffset = weekdayIndex === 0 ? -6 : 1 - weekdayIndex;
 
   const monday = shiftDateKey(today, mondayOffset);
 
@@ -256,33 +224,23 @@ export const buildWeeklyActivity = (
 
   const totals = new Map();
 
-  (Array.isArray(dailyActivity) ? dailyActivity : []).forEach(
-    (entry) => {
-      if (!isValidDateKey(entry?.date)) {
-        return;
+  (Array.isArray(dailyActivity) ? dailyActivity : []).forEach((entry) => {
+    if (!isValidDateKey(entry?.date)) {
+      return;
+    }
+
+    const hours = getValidHours(entry?.hours);
+
+    if (hours > 0 && entry.date <= today) {
+      const total = (totals.get(entry.date) || 0) + hours;
+
+      if (Number.isFinite(total)) {
+        totals.set(entry.date, total);
       }
+    }
+  });
 
-      const hours = getValidHours(entry?.hours);
-
-      if (hours > 0 && entry.date <= today) {
-        const total = (totals.get(entry.date) || 0) + hours;
-
-        if (Number.isFinite(total)) {
-          totals.set(entry.date, total);
-        }
-      }
-    },
-  );
-
-  return [
-    "Mon",
-    "Tue",
-    "Wed",
-    "Thu",
-    "Fri",
-    "Sat",
-    "Sun",
-  ].map((day, index) => {
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, index) => {
     const date = shiftDateKey(monday, index);
     const hours = date ? totals.get(date) || 0 : 0;
 
@@ -299,64 +257,41 @@ export const getCalendarDays = (
   dailyActivity = [],
   referenceDateKey = getTodayDateKey(),
 ) => {
-  if (
-    !(monthDate instanceof Date) ||
-    Number.isNaN(monthDate.getTime())
-  ) {
+  if (!(monthDate instanceof Date) || Number.isNaN(monthDate.getTime())) {
     return [];
   }
 
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
 
-  const firstDay = new Date(
-    Date.UTC(year, month, 1, 12),
-  );
+  const firstDay = new Date(Date.UTC(year, month, 1, 12));
 
-  const mondayFirstOffset =
-    (firstDay.getUTCDay() + 6) % 7;
+  const mondayFirstOffset = (firstDay.getUTCDay() + 6) % 7;
 
-  const daysInMonth = new Date(
-    Date.UTC(year, month + 1, 0, 12),
-  ).getUTCDate();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0, 12)).getUTCDate();
 
-  const cellCount =
-    Math.ceil((mondayFirstOffset + daysInMonth) / 7) * 7;
+  const cellCount = Math.ceil((mondayFirstOffset + daysInMonth) / 7) * 7;
 
   const activityByDate = new Map();
 
-  (Array.isArray(dailyActivity) ? dailyActivity : []).forEach(
-    (entry) => {
-      if (!isValidDateKey(entry?.date)) {
-        return;
+  (Array.isArray(dailyActivity) ? dailyActivity : []).forEach((entry) => {
+    if (!isValidDateKey(entry?.date)) {
+      return;
+    }
+
+    const hours = getValidHours(entry?.hours);
+
+    if (hours > 0 && isValidDateKey(referenceDateKey) && entry.date <= referenceDateKey) {
+      const total = (activityByDate.get(entry.date) || 0) + hours;
+
+      if (Number.isFinite(total)) {
+        activityByDate.set(entry.date, total);
       }
-
-      const hours = getValidHours(entry?.hours);
-
-        if (
-        hours > 0 &&
-        isValidDateKey(referenceDateKey) &&
-        entry.date <= referenceDateKey
-      ) {
-        const total =
-          (activityByDate.get(entry.date) || 0) + hours;
-
-        if (Number.isFinite(total)) {
-          activityByDate.set(entry.date, total);
-        }
-      }
-    },
-  );
+    }
+  });
 
   return Array.from({ length: cellCount }, (_, index) => {
-    const date = new Date(
-      Date.UTC(
-        year,
-        month,
-        index - mondayFirstOffset + 1,
-        12,
-      ),
-    );
+    const date = new Date(Date.UTC(year, month, index - mondayFirstOffset + 1, 12));
 
     const dateKey = date.toISOString().slice(0, 10);
     const hours = activityByDate.get(dateKey) || 0;

@@ -210,6 +210,7 @@ CourseWishlist.belongsTo(Course, {
 
 /* ======================
    USER → QUIZ ATTEMPT
+====================== */
 
 User.hasMany(QuizAttempt, {
   foreignKey: "userId",
@@ -221,6 +222,7 @@ QuizAttempt.belongsTo(User, { foreignKey: "userId" });
 
 /* ======================
    LESSON → QUIZ ATTEMPT
+====================== */
 
 Lesson.hasMany(QuizAttempt, {
   foreignKey: "lessonId",

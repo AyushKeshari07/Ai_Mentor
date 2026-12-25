@@ -102,7 +102,11 @@ const Dashboard = () => {
 
   const streaks = useMemo(() => {
     // todayDateKey changes at midnight and triggers recalculation.
-    return calculateStreaks(dailyActivity, new Date(`${todayDateKey}T06:30:00.000Z`), ACTIVITY_TIME_ZONE);
+    return calculateStreaks(
+      dailyActivity,
+      new Date(`${todayDateKey}T06:30:00.000Z`),
+      ACTIVITY_TIME_ZONE,
+    );
   }, [dailyActivity, todayDateKey]);
   const learningStreak = streaks.currentStreak;
 
@@ -173,9 +177,7 @@ const Dashboard = () => {
           user?.purchasedCourses?.some((entry) => matchesCourse(entry, course.id)),
         )
         .map((course) => {
-          const purchase = user?.purchasedCourses?.find((entry) =>
-            matchesCourse(entry, course.id),
-          );
+          const purchase = user?.purchasedCourses?.find((entry) => matchesCourse(entry, course.id));
           const total = parseLessonCount(course);
           const completed = purchase?.progress?.completedLessons?.length || 0;
 

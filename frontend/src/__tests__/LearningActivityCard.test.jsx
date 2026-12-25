@@ -54,10 +54,7 @@ describe("learningActivityData", () => {
       { date: "2026-12-27", hours: 1 },
     ];
 
-    const result = calculateStreaks(
-      activity,
-      new Date("2026-12-26T06:30:00.000Z"),
-    );
+    const result = calculateStreaks(activity, new Date("2026-12-26T06:30:00.000Z"));
 
     expect(result).toEqual({
       currentStreak: 3,
@@ -82,36 +79,26 @@ describe("learningActivityData", () => {
     expect(days.some((day) => day.dateKey === "2024-02-29")).toBe(true);
   });
 });
-  it("ignores future activity in the calendar", () => {
-    const activity = [
-      { date: "2024-02-14", hours: 2 },
-      { date: "2024-02-15", hours: 1 },
-      { date: "2024-02-16", hours: 3 },
-    ];
+it("ignores future activity in the calendar", () => {
+  const activity = [
+    { date: "2024-02-14", hours: 2 },
+    { date: "2024-02-15", hours: 1 },
+    { date: "2024-02-16", hours: 3 },
+  ];
 
-    const days = getCalendarDays(
-      new Date(Date.UTC(2024, 1, 1, 12)),
-      activity,
-      "2024-02-15",
-    );
+  const days = getCalendarDays(new Date(Date.UTC(2024, 1, 1, 12)), activity, "2024-02-15");
 
-    const pastDay = days.find(
-      (day) => day.dateKey === "2024-02-14",
-    );
+  const pastDay = days.find((day) => day.dateKey === "2024-02-14");
 
-    const today = days.find(
-      (day) => day.dateKey === "2024-02-15",
-    );
+  const today = days.find((day) => day.dateKey === "2024-02-15");
 
-    const futureDay = days.find(
-      (day) => day.dateKey === "2024-02-16",
-    );
+  const futureDay = days.find((day) => day.dateKey === "2024-02-16");
 
-    expect(pastDay.hours).toBe(2);
-    expect(today.hours).toBe(1);
-    expect(futureDay.hours).toBe(0);
-    expect(futureDay.hasActivity).toBe(false);
-  });
+  expect(pastDay.hours).toBe(2);
+  expect(today.hours).toBe(1);
+  expect(futureDay.hours).toBe(0);
+  expect(futureDay.hasActivity).toBe(false);
+});
 
 describe("LearningActivityCard", () => {
   it("shows an honest empty state and zero streaks without history", () => {
@@ -145,9 +132,7 @@ describe("LearningActivityCard", () => {
 
     const initialMonth = calendar.getAttribute("aria-label");
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Previous month" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
 
     const previousMonth = screen
       .getByRole("grid", { name: /study activity calendar/i })
@@ -155,9 +140,7 @@ describe("LearningActivityCard", () => {
 
     expect(previousMonth).not.toBe(initialMonth);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Next month" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
 
     const restoredMonth = screen
       .getByRole("grid", { name: /study activity calendar/i })
@@ -169,9 +152,7 @@ describe("LearningActivityCard", () => {
   it("moves calendar focus to the previous day with ArrowLeft", () => {
     render(<LearningActivityCard />);
 
-    const todayButton = document.querySelector(
-      'button[aria-current="date"]',
-    );
+    const todayButton = document.querySelector('button[aria-current="date"]');
 
     expect(todayButton).toBeTruthy();
 
@@ -182,8 +163,6 @@ describe("LearningActivityCard", () => {
     fireEvent.keyDown(todayButton, { key: "ArrowLeft" });
 
     expect(document.activeElement).not.toBe(todayButton);
-    expect(document.activeElement?.getAttribute("aria-label")).not.toBe(
-      initialLabel,
-    );
+    expect(document.activeElement?.getAttribute("aria-label")).not.toBe(initialLabel);
   });
 });
