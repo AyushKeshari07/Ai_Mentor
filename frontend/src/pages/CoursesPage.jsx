@@ -307,6 +307,7 @@ const CoursesPage = () => {
   }, [activeTab, debouncedQuery, filters, sort, page, limit, setSearchParams]);
   const [showEnrollPopup, setShowEnrollPopup] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState(null);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportText, setReportText] = useState("");
@@ -548,7 +549,8 @@ const CoursesPage = () => {
     try {
       setIsPurchasing(true);
       const token = localStorage.getItem("token");
-      const idempotencyKey = crypto.randomUUID();
+      const idempotencyKey = paymentIdempotencyKey;
+      if (!idempotencyKey) throw new Error("Payment session key is missing");
       const response = await fetch(`${API_BASE_URL}/api/payment/create-checkout-session`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -576,7 +578,8 @@ const CoursesPage = () => {
     try {
       setIsPurchasing(true);
       const token = localStorage.getItem("token");
-      const idempotencyKey = crypto.randomUUID();
+      const idempotencyKey = paymentIdempotencyKey;
+      if (!idempotencyKey) throw new Error("Payment session key is missing");
       const response = await fetch(`${API_BASE_URL}/api/payment/razorpay/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -1192,14 +1195,18 @@ const CoursesPage = () => {
                           : "Start Learning"
                         : "View enrollment"
                     }
-                    onAction={() =>
-                      enrolled
-                        ? navigate(`/learning/${course.id}`)
-                        : (setSelectedCourse(course), setShowEnrollPopup(true))
-                    }
                     isSaved={savedCourseIds.includes(String(course.id))}
                     onToggleSave={handleToggleSave}
                     isSaving={savingCourseId === course.id}
+                    onAction={() => {
+                      if (enrolled) {
+                        navigate(`/learning/${course.id}`);
+                      } else {
+                        setPaymentIdempotencyKey(crypto.randomUUID());
+                        setSelectedCourse(course);
+                        setShowEnrollPopup(true);
+                      }
+                    }}
                   />
                 );
               })}

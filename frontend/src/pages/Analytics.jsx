@@ -26,6 +26,7 @@ import {
 import { apiFetch as fetch } from "../lib/api";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { useAuth } from "../context/AuthContext";
 import { useTranslation } from "react-i18next";
 import FloatingAssistant from "../components/common/FloatingAssistant";
@@ -37,6 +38,7 @@ import CompletionBreakdownCard from "../components/CompletionBreakdownCard";
 import DateRangeSelector from "../components/DateRangeSelector";
 import ExportReportButton from "../components/ExportReportButton";
 import WeeklyStudyTimeCard from "../components/dashboard/WeeklyStudyTimeCard";
+import CourseProgressCard from "../components/CourseProgressCard";
 const Analytics = () => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -404,21 +406,37 @@ const Analytics = () => {
       : 0;
 
   if (pageLoading) {
-    return <LoadingSpinner label={t("analytics.loading")} />;
+    return (
+      <>
+        <Helmet>
+          <title>Analytics | UptoSkills</title>
+        </Helmet>
+        <LoadingSpinner label={t("analytics.loading")} />
+      </>
+    );
   }
   if (loadError) {
     return (
-      <ErrorState
-        title={t("analytics.error")}
-        message="Please check your connection and try again."
-        onRetry={loadData}
-        retryLabel={t("common.retry", { defaultValue: "Try again" })}
-      />
+      <>
+        <Helmet>
+          <title>Analytics | UptoSkills</title>
+        </Helmet>
+        <ErrorState
+          title={t("analytics.error")}
+          message="Please check your connection and try again."
+          onRetry={loadData}
+          retryLabel={t("common.retry", { defaultValue: "Try again" })}
+        />
+      </>
     );
   }
 
   return (
     <>
+      <Helmet>
+        <title>Analytics | UptoSkills</title>
+      </Helmet>
+
       <main className="p-4 md:p-6 lg:p-8">
         <section className="analytics-print-area">
           <div className="analytics-print-header">
@@ -708,6 +726,7 @@ const Analytics = () => {
             <WeeklyStudyTimeCard studySessions={studySessions} />
 
             <CompletionBreakdownCard courses={myCourses} />
+            <CourseProgressCard courses={myCourses} className="md:col-span-2 lg:col-span-1" />
           </div>
         </section>
 
